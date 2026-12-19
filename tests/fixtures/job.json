@@ -1,0 +1,34 @@
+{
+  "id": 271,
+  "state": "PRINTING",
+  "progress": 42,
+  "time_remaining": 3120,
+  "time_printing": 2270,
+  "inaccurate_estimates": false,
+  "file": {
+    "refs": {
+      "icon": "/thumb/s/usb/BENCHY~1.BGC",
+      "thumbnail": "/thumb/l/usb/BENCHY~1.BGC",
+      "download": "/usb/BENCHY~1.BGC"
+    },
+    "name": "BENCHY~1.BGC",
+    "display_name": "3DBenchy_0.4n_0.2mm_PLA_MK4S_1h2m.bgcode",
+    "path": "/usb",
+    "display_path": "/usb",
+    "size": 1712345,
+    "m_timestamp": 1734567890,
+    "meta": {
+      "estimated_print_time": 3726,
+      "filament_type": "PLA",
+      "layer_height": 0.2,
+      "nozzle_diameter": 0.4,
+      "temperature": 215,
+      "bed_temperature": 60,
+      "fill_density": "15%",
+      "printer_model": "MK4S",
+      "filament used [g]": 12.85,
+      "filament used [mm]": 4307.92,
+      "support_material": 0
+    }
+  }
+}

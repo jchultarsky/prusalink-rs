@@ -1,0 +1,17 @@
+{
+  "camera_list": [
+    {
+      "camera_id": "Ba1kmCbifTa8X",
+      "config": {
+        "path": "/dev/video0",
+        "name": "Bed cam",
+        "driver": "V4L2",
+        "resolution": "1280x720"
+      },
+      "connected": true,
+      "detected": true,
+      "stored": true,
+      "linked": false
+    }
+  ]
+}

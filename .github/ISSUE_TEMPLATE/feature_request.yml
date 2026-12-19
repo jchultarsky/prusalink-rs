@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest a new endpoint, helper, or improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the use case rather than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API (optional)
+      render: rust
+  - type: input
+    id: endpoint
+    attributes:
+      label: PrusaLink endpoint (if known)
+      placeholder: "GET /api/v1/..."

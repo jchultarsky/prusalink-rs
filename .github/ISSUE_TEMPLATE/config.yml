@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: PrusaLink API specification
+    url: https://github.com/prusa3d/Prusa-Link-Web/blob/master/spec/openapi.yaml
+    about: The upstream OpenAPI spec this crate implements.
+  - name: Security vulnerability
+    url: https://github.com/jchultarsky/prusalink-rs/security/advisories/new
+    about: Please report security problems privately.

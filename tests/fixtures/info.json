@@ -1,0 +1,9 @@
+{
+  "nozzle_diameter": 0.40,
+  "mmu": false,
+  "serial": "10589-3742441632176443",
+  "hostname": "prusa-mk4",
+  "min_extrusion_temp": 170,
+  "name": "Workshop MK4S",
+  "location": "Garage"
+}

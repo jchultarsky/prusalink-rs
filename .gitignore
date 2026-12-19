@@ -1,0 +1,16 @@
+/target
+**/*.rs.bk
+*.pdb
+
+# Example output
+/snapshot.png
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local environment (never commit printer credentials)
+.env

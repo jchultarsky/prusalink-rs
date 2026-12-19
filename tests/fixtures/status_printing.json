@@ -1,0 +1,25 @@
+{
+  "storage": {
+    "path": "/usb/",
+    "name": "usb",
+    "read_only": false
+  },
+  "printer": {
+    "state": "PRINTING",
+    "temp_bed": 59.9,
+    "target_bed": 60.0,
+    "temp_nozzle": 214.8,
+    "target_nozzle": 215.0,
+    "axis_z": 12.4,
+    "flow": 100,
+    "speed": 100,
+    "fan_hotend": 5321,
+    "fan_print": 3922
+  },
+  "job": {
+    "id": 271,
+    "progress": 42.0,
+    "time_remaining": 3120,
+    "time_printing": 2270
+  }
+}

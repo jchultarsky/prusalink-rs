@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="200" viewBox="0 0 880 200">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e1f29"/>
+      <stop offset="1" stop-color="#2b2d3a"/>
+    </linearGradient>
+  </defs>
+  <rect width="880" height="200" rx="16" fill="url(#bg)"/>
+  <!-- print bed with layered part -->
+  <g transform="translate(70 40)">
+    <rect x="0" y="118" width="130" height="8" rx="2" fill="#5a5f73"/>
+    <rect x="25" y="104" width="80" height="12" rx="2" fill="#ed6b21"/>
+    <rect x="31" y="90" width="68" height="12" rx="2" fill="#f07f3c"/>
+    <rect x="37" y="76" width="56" height="12" rx="2" fill="#f39457"/>
+    <!-- nozzle -->
+    <rect x="45" y="0" width="40" height="34" rx="4" fill="#c9ccd8"/>
+    <path d="M52 34 h26 l-8 18 h-10 z" fill="#9aa0b4"/>
+    <path d="M62 52 h6 l-3 10 z" fill="#ed6b21"/>
+    <line x1="65" y1="62" x2="65" y2="74" stroke="#ed6b21" stroke-width="3" stroke-dasharray="3 3"/>
+  </g>
+  <text x="250" y="102" fill="#f8f8f2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="54" font-weight="700">prusalink<tspan fill="#ed6b21">-rs</tspan></text>
+  <text x="252" y="140" fill="#9aa0b4" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="20">Async Rust client for Prusa 3D printers via PrusaLink</text>
+</svg>

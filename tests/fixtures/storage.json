@@ -1,0 +1,19 @@
+{
+  "storage_list": [
+    {
+      "path": "/usb/",
+      "name": "usb",
+      "type": "USB",
+      "read_only": false,
+      "free_space": 15032385536,
+      "total_space": 15938355200,
+      "available": true
+    },
+    {
+      "path": "/nfs/",
+      "name": "nfs",
+      "type": "NFS",
+      "available": false
+    }
+  ]
+}

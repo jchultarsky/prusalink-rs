@@ -1,0 +1,28 @@
+{
+  "type": "FOLDER",
+  "ro": false,
+  "read_only": false,
+  "name": "usb",
+  "children": [
+    {
+      "name": "BENCHY~1.BGC",
+      "display_name": "3DBenchy_0.4n_0.2mm_PLA_MK4S_1h2m.bgcode",
+      "type": "PRINT_FILE",
+      "read_only": false,
+      "size": 1712345,
+      "m_timestamp": 1734567890,
+      "refs": {
+        "icon": "/thumb/s/usb/BENCHY~1.BGC",
+        "thumbnail": "/thumb/l/usb/BENCHY~1.BGC",
+        "download": "/usb/BENCHY~1.BGC"
+      }
+    },
+    {
+      "name": "PARTS",
+      "display_name": "Parts",
+      "type": "FOLDER",
+      "read_only": false,
+      "m_timestamp": 1734000000
+    }
+  ]
+}
