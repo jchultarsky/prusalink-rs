@@ -14,3 +14,5 @@ Thumbs.db
 
 # Local environment (never commit printer credentials)
 .env
+.env.*
+!.env.example

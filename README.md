@@ -151,7 +151,8 @@ let printer = PrusaLink::builder("prusa-mk4.local") // scheme defaults to http:/
 ## Examples
 
 The [`examples/`](examples) directory has runnable programs. Each one reads its
-connection settings from environment variables:
+connection settings from environment variables or a `.env` file
+(see [`.env.example`](.env.example)):
 
 | Variable | Meaning |
 |---|---|
@@ -175,13 +176,18 @@ cargo run --example mock_printer      # terminal 1
 cargo run --example status            # terminal 2
 ```
 
-**With a real printer:**
+**With a real printer**, put your connection details in a `.env` file in the project
+folder. It is git-ignored, so your password never ends up on GitHub:
 
 ```sh
-export PRUSALINK_URL=http://192.168.1.50
-export PRUSALINK_PASSWORD=your-password
+cp .env.example .env      # then edit .env: PRUSALINK_URL, PRUSALINK_PASSWORD
+cargo run --example status
 cargo run --example monitor
 ```
+
+Variables set in your shell override `.env`. To point the examples back at the mock
+printer, run `PRUSALINK_URL=http://127.0.0.1:8088 cargo run --example status`, or move
+`.env` aside.
 
 <p align="center">
   <img src="docs/images/status.svg" alt="Output of the status example" width="49%">

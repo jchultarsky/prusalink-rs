@@ -132,23 +132,26 @@ printer as described above.
 
 ## Checking the connection
 
-The quickest test is the bundled `status` example:
+The quickest test is the bundled `status` example. Save your connection details in a
+`.env` file in the project folder. It's listed in `.gitignore`, so it is never committed:
 
 ```sh
-# macOS / Linux
-export PRUSALINK_URL=http://192.168.1.50
-export PRUSALINK_PASSWORD=PASSWORD-FROM-SCREEN
+cp .env.example .env
+```
+
+```ini
+# .env
+PRUSALINK_URL=http://192.168.1.50
+PRUSALINK_USER=maker
+PRUSALINK_PASSWORD=PASSWORD-FROM-SCREEN
+```
+
+```sh
 cargo run --example status
 ```
 
-```powershell
-# Windows (PowerShell)
-$env:PRUSALINK_URL = "http://192.168.1.50"
-$env:PRUSALINK_PASSWORD = "PASSWORD-FROM-SCREEN"
-cargo run --example status
-```
-
-For a Raspberry Pi setup, also set `PRUSALINK_USER` to the user name you chose.
+Variables set in your shell take precedence over `.env`. For example, in PowerShell:
+`$env:PRUSALINK_URL = "http://192.168.1.50"`.
 
 Without Rust, `curl` performs the same check:
 

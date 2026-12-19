@@ -13,6 +13,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   each printer model, plus troubleshooting.
 - Connection errors now say what to check (IP address, PrusaLink enabled, password location),
   including macOS Local Network permission denials (os error 65).
+- Examples load connection settings from a git-ignored `.env` file; `.env.example` documents
+  the variables.
 
 ## [0.1.0] - Unreleased
 
