@@ -12,10 +12,18 @@ use crate::error::{Error, Result};
 ///
 /// Which one you need depends on the printer:
 ///
-/// | Printer | Scheme | Where to find the credentials |
+/// | Printer | Credentials | Where to find them |
 /// |---|---|---|
-/// | MK4/MK4S, MK3.9, XL, MINI/MINI+, CORE One (Buddy firmware) | [`Auth::Digest`] (user `maker`) or [`Auth::ApiKey`] | *Settings → Network → PrusaLink* on the printer display |
-/// | MK3/MK3S/MK2.5 with PrusaLink on a Raspberry Pi | [`Auth::Digest`] or [`Auth::ApiKey`] | PrusaLink web UI → *Settings* |
+/// | MINI/MINI+, MK4/MK4S, MK3.9, MK3.5, XL, CORE One (Buddy firmware) | [`Auth::Digest`] with user `maker` | Printer display: *Settings → Network → PrusaLink* (**User** and **Password**) |
+/// | MK3/MK3S/MK2.5 with PrusaLink on a Raspberry Pi | [`Auth::Digest`] | The user name and password you chose in the PrusaLink wizard |
+///
+/// On Buddy firmware the same password is also accepted as an API key, so
+/// [`Auth::api_key`] with the password works too; digest is preferred because the
+/// password never crosses the network in plain text.
+///
+/// Step-by-step setup for every model, including how to turn PrusaLink on and find the
+/// printer's IP address, is in the
+/// [printer setup guide](https://github.com/jchultarsky/prusalink-rs/blob/main/docs/printer-setup.md).
 #[derive(Clone, Default)]
 #[non_exhaustive]
 pub enum Auth {

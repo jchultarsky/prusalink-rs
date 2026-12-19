@@ -7,7 +7,17 @@
 mod common;
 
 #[tokio::main]
-async fn main() -> prusalink::Result<()> {
+async fn main() {
+    if let Err(err) = run().await {
+        eprintln!("❌ {err}");
+        eprintln!(
+            "   Setup help: https://github.com/jchultarsky/prusalink-rs/blob/main/docs/printer-setup.md"
+        );
+        std::process::exit(1);
+    }
+}
+
+async fn run() -> prusalink::Result<()> {
     let printer = common::client_from_env()?;
 
     let version = printer.version().await?;

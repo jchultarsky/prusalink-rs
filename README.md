@@ -16,6 +16,7 @@
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 [Quick start](#quick-start) ·
+[Printer setup](docs/printer-setup.md) ·
 [Examples](#examples) ·
 [API coverage](#api-coverage) ·
 [Documentation](https://docs.rs/prusalink) ·
@@ -74,8 +75,13 @@ cargo add tokio --features macros,rt-multi-thread
 
 ## Quick start
 
-Find the credentials on the printer under **Settings → Network → PrusaLink** (user name
-`maker` plus a password), or in the PrusaLink web UI on a Raspberry Pi setup.
+**First, get the printer's address and credentials.** On MINI, MK4, XL and CORE One
+printers, open **Settings → Network → PrusaLink** on the printer: make sure **Enabled**
+is on, then note the **IPv4 Address**, the **User** (`maker`) and the **Password**. On an
+MK3 with a Raspberry Pi, use the user name and password you chose in the PrusaLink wizard.
+
+📖 **[Connecting to your printer](docs/printer-setup.md)** has step-by-step instructions
+for every model, including network setup and troubleshooting.
 
 ```rust
 use prusalink::{Auth, PrusaLink};
