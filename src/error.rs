@@ -105,6 +105,12 @@ fn transport_message(err: &reqwest::Error) -> String {
             "timed out talking to {url}: check the IP address and that this computer is on the \
              printer's network"
         )
+    } else if err.is_connect() && is_macos_local_network_denied(err) {
+        format!(
+            "could not connect to {url}: macOS blocked the connection (\"No route to host\"). \
+             Allow your terminal app under System Settings > Privacy & Security > Local Network, \
+             then restart it"
+        )
     } else if err.is_connect() {
         format!(
             "could not connect to {url}: check the IP address, that the printer is on, and that \
@@ -115,6 +121,26 @@ fn transport_message(err: &reqwest::Error) -> String {
     } else {
         format!("request to {url} failed: {err}")
     }
+}
+
+/// On macOS 15+, connections to the local network from apps without the Local Network
+/// privacy permission fail with `EHOSTUNREACH` (os error 65), even when the host answers
+/// `ping`. Binaries started from a terminal inherit the terminal app's permission.
+fn is_macos_local_network_denied(err: &reqwest::Error) -> bool {
+    const EHOSTUNREACH_MACOS: i32 = 65;
+    cfg!(target_os = "macos") && io_error_code(err) == Some(EHOSTUNREACH_MACOS)
+}
+
+/// The raw OS error code of the first `std::io::Error` in the source chain.
+fn io_error_code(err: &(dyn std::error::Error + 'static)) -> Option<i32> {
+    let mut current = Some(err);
+    while let Some(e) = current {
+        if let Some(io) = e.downcast_ref::<std::io::Error>() {
+            return io.raw_os_error();
+        }
+        current = e.source();
+    }
+    None
 }
 
 fn message_suffix(details: Option<&ApiErrorBody>, message: Option<&str>) -> String {
@@ -147,6 +173,18 @@ mod tests {
         );
         assert!(err.is_conflict());
         assert!(!err.is_not_found());
+    }
+
+    #[test]
+    fn finds_os_error_code_in_source_chain() {
+        #[derive(Debug, thiserror::Error)]
+        #[error("outer")]
+        struct Outer(#[source] std::io::Error);
+
+        let err = Outer(std::io::Error::from_raw_os_error(65));
+        assert_eq!(io_error_code(&err), Some(65));
+        let plain = std::fmt::Error;
+        assert_eq!(io_error_code(&plain), None);
     }
 
     #[test]

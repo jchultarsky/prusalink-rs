@@ -167,6 +167,7 @@ Safari is known to have trouble with the login prompt.
 | Symptom | Error from this crate | Likely cause and fix |
 |---|---|---|
 | Nothing answers, request times out | `Error::Transport` (timeout) | Wrong IP address, printer off, or your computer is on a different network or VLAN (for example a guest Wi-Fi). Check **IPv4 Address** on the printer. |
+| `ping` and `curl` reach the printer, but your Rust program gets "No route to host" (os error 65) | `Error::Transport` (connect) | **macOS Local Network privacy** (macOS 15 and later). Apple's own tools are exempt, but programs you build inherit the permission of the terminal app that started them. Enable your terminal (Terminal, iTerm, VS Code, ...) under **System Settings → Privacy & Security → Local Network**, then quit and reopen it. If it's already enabled, toggle it off and on; a reboot is sometimes needed. Apps you ship need `NSLocalNetworkUsageDescription` in their `Info.plist`. |
 | Connection refused | `Error::Transport` (connect) | PrusaLink is switched off. Set **Settings → Network → PrusaLink → Enabled** to On. |
 | Login rejected | `Error::Unauthorized` | Wrong password, or someone pressed **Generate Password**. Read the current password from the printer. User must be `maker` on Buddy printers. |
 | Worked yesterday, not today | `Error::Transport` | The printer's IP changed. Set up a DHCP reservation in your router. |
