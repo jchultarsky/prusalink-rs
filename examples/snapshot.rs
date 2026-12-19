@@ -10,7 +10,14 @@ mod common;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let printer = common::client_from_env()?;
 
-    for camera in printer.cameras().await? {
+    let cameras = match printer.cameras().await {
+        Err(err) if err.is_not_found() => {
+            println!("This printer does not support cameras.");
+            return Ok(());
+        }
+        other => other?,
+    };
+    for camera in cameras {
         let name = camera
             .config
             .as_ref()

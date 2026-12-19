@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 /// A file or folder, as returned by `GET /api/v1/files/{storage}/{path}`.
 ///
@@ -18,9 +18,12 @@ pub struct FileEntry {
     #[serde(rename = "type")]
     pub kind: FileKind,
     /// Whether the entry is read-only.
-    #[serde(default)]
+    ///
+    /// The printer may send this as `read_only`, `ro` (Buddy firmware) or both.
+    #[serde(flatten, deserialize_with = "read_only_flag")]
     pub read_only: bool,
-    /// Size in bytes (files only).
+    /// Size in bytes (files only). Buddy firmware leaves it out of folder listings;
+    /// request the file itself to get it.
     #[serde(default)]
     pub size: Option<u64>,
     /// Modification time (Unix seconds).
@@ -35,6 +38,17 @@ pub struct FileEntry {
     /// Direct children (folders only).
     #[serde(default)]
     pub children: Vec<FileEntry>,
+}
+
+fn read_only_flag<'de, D: Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    #[derive(Deserialize)]
+    struct Flags {
+        #[serde(default)]
+        read_only: bool,
+        #[serde(default)]
+        ro: bool,
+    }
+    Flags::deserialize(d).map(|f| f.read_only || f.ro)
 }
 
 impl FileEntry {

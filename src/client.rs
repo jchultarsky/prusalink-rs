@@ -306,7 +306,8 @@ impl PrusaLink {
         };
         Ok(Some(FileState {
             read_only: flag("Read-Only"),
-            currently_printed: flag("Currently-Printed"),
+            // The API spec says `Currently-Printed`; Buddy firmware sends `Currently-Printing`.
+            currently_printed: flag("Currently-Printed") || flag("Currently-Printing"),
         }))
     }
 
@@ -398,6 +399,9 @@ impl PrusaLink {
     // ----- cameras --------------------------------------------------------------------
 
     /// Cameras known to PrusaLink (`GET /api/v1/cameras`).
+    ///
+    /// Printers without camera support, such as the MINI, answer HTTP 404
+    /// ([`Error::is_not_found`]).
     pub async fn cameras(&self) -> Result<Vec<Camera>> {
         let list: CameraList = self.get_json(&["api", "v1", "cameras"]).await?;
         Ok(list.into())
