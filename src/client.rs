@@ -316,6 +316,10 @@ impl PrusaLink {
     /// The whole file is sent in one request. Use [`UploadOptions`] to start printing
     /// right away or to overwrite an existing file.
     ///
+    /// A MINI+ (firmware 9.2.0) was seen to keep a newly uploaded file busy until it had been
+    /// printed or stopped. Meanwhile, overwriting it failed with HTTP 500 and
+    /// [`delete`](Self::delete) with HTTP 409.
+    ///
     /// ```no_run
     /// # use prusalink::{PrusaLink, UploadOptions};
     /// # async fn run(printer: PrusaLink) -> prusalink::Result<()> {
@@ -365,6 +369,8 @@ impl PrusaLink {
     /// Delete a file or folder (`DELETE /api/v1/files/{storage}/{path}`).
     ///
     /// Set `force` to delete non-empty folders. This cannot be undone.
+    ///
+    /// Fails with HTTP 409 ([`Error::is_conflict`]) if the printer is using the file.
     pub async fn delete(&self, storage: &str, path: &str, force: bool) -> Result<()> {
         let url = self.file_url(storage, path);
         let resp = self
