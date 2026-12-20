@@ -167,6 +167,7 @@ connection settings from environment variables or a `.env` file
 | [`files`](examples/files.rs) | List storages and files |
 | [`upload`](examples/upload.rs) | Upload a G-code file, optionally start printing |
 | [`snapshot`](examples/snapshot.rs) | List cameras and save the latest snapshot |
+| [`camera`](examples/camera.rs) | Save a picture from a Buddy3D Camera over RTSP (needs `ffmpeg`) |
 | [`mock_printer`](examples/mock_printer.rs) | A fake printer with a simulated print, for trying the others |
 
 **No printer handy?** Start the mock printer and point the examples at it:

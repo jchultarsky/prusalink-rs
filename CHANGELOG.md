@@ -31,6 +31,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Support for Buddy firmware responses that differ from the API spec (checked on a MINI+
   with firmware 9.2.0).
 - Examples: `status`, `monitor`, `files`, `upload`, `snapshot`, `mock_printer`.
+- `camera` example: save a picture from a Buddy3D Camera with `ffmpeg`.
 
 [Unreleased]: https://github.com/jchultarsky/prusalink-rs/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/jchultarsky/prusalink-rs/releases/tag/v0.1.0
