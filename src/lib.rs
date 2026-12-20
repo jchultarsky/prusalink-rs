@@ -45,7 +45,9 @@
 //! ## Authentication
 //!
 //! PrusaLink uses HTTP Digest authentication by default; see [`Auth`] for where to
-//! find the credentials on each printer. The client caches the digest challenge, so
+//! find the credentials on each printer, and the
+//! [printer setup guide](https://github.com/jchultarsky/prusalink-rs/blob/main/docs/printer-setup.md)
+//! for enabling PrusaLink and finding the printer's IP address. The client caches the digest challenge, so
 //! only the first request pays for the extra 401 round trip.
 //!
 //! ## Errors

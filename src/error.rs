@@ -15,14 +15,21 @@ pub enum Error {
 
     /// The request could not be sent or the response could not be read
     /// (connection refused, DNS failure, timeout, TLS error, ...).
-    #[error("transport error: {0}")]
+    ///
+    /// The message adds a hint for the common cases; the underlying
+    /// [`reqwest::Error`] is available via [`std::error::Error::source`].
+    #[error("{}", transport_message(.0))]
     Transport(#[from] reqwest::Error),
 
     /// The printer rejected the credentials (HTTP 401).
     ///
-    /// Check the user name / password (digest auth, MK4/XL/MINI/CORE One) or the API key
-    /// (older PrusaLink on Raspberry Pi) shown in the printer's network settings.
-    #[error("authentication failed: check the printer's user name, password or API key")]
+    /// On MINI/MK4/XL/CORE One the user is `maker` and the current password is shown under
+    /// *Settings → Network → PrusaLink*; pressing **Generate Password** there invalidates the
+    /// old one. On a Raspberry Pi setup, use the credentials chosen in the PrusaLink wizard.
+    #[error(
+        "authentication failed: check the user name and password \
+         (on the printer: Settings > Network > PrusaLink)"
+    )]
     Unauthorized,
 
     /// The printer answered with a non-success HTTP status.
@@ -88,6 +95,54 @@ pub struct ApiErrorBody {
     pub url: Option<String>,
 }
 
+fn transport_message(err: &reqwest::Error) -> String {
+    let url = err.url().map_or_else(
+        || "the printer".to_owned(),
+        |u| format!("{}://{}", u.scheme(), u.authority()),
+    );
+    if err.is_timeout() {
+        format!(
+            "timed out talking to {url}: check the IP address and that this computer is on the \
+             printer's network"
+        )
+    } else if err.is_connect() && is_macos_local_network_denied(err) {
+        format!(
+            "could not connect to {url}: macOS blocked the connection (\"No route to host\"). \
+             Allow your terminal app under System Settings > Privacy & Security > Local Network, \
+             then restart it"
+        )
+    } else if err.is_connect() {
+        format!(
+            "could not connect to {url}: check the IP address, that the printer is on, and that \
+             PrusaLink is enabled (Settings > Network > PrusaLink)"
+        )
+    } else if err.is_decode() || err.is_body() {
+        format!("failed to read the response from {url}: {err}")
+    } else {
+        format!("request to {url} failed: {err}")
+    }
+}
+
+/// On macOS 15+, connections to the local network from apps without the Local Network
+/// privacy permission fail with `EHOSTUNREACH` (os error 65), even when the host answers
+/// `ping`. Binaries started from a terminal inherit the terminal app's permission.
+fn is_macos_local_network_denied(err: &reqwest::Error) -> bool {
+    const EHOSTUNREACH_MACOS: i32 = 65;
+    cfg!(target_os = "macos") && io_error_code(err) == Some(EHOSTUNREACH_MACOS)
+}
+
+/// The raw OS error code of the first `std::io::Error` in the source chain.
+fn io_error_code(err: &(dyn std::error::Error + 'static)) -> Option<i32> {
+    let mut current = Some(err);
+    while let Some(e) = current {
+        if let Some(io) = e.downcast_ref::<std::io::Error>() {
+            return io.raw_os_error();
+        }
+        current = e.source();
+    }
+    None
+}
+
 fn message_suffix(details: Option<&ApiErrorBody>, message: Option<&str>) -> String {
     match (details, message) {
         (Some(d), _) => format!(": {} ({})", d.title, d.text),
@@ -118,6 +173,18 @@ mod tests {
         );
         assert!(err.is_conflict());
         assert!(!err.is_not_found());
+    }
+
+    #[test]
+    fn finds_os_error_code_in_source_chain() {
+        #[derive(Debug, thiserror::Error)]
+        #[error("outer")]
+        struct Outer(#[source] std::io::Error);
+
+        let err = Outer(std::io::Error::from_raw_os_error(65));
+        assert_eq!(io_error_code(&err), Some(65));
+        let plain = std::fmt::Error;
+        assert_eq!(io_error_code(&plain), None);
     }
 
     #[test]

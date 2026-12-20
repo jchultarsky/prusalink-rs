@@ -16,6 +16,7 @@
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 [Quick start](#quick-start) ·
+[Printer setup](docs/printer-setup.md) ·
 [Examples](#examples) ·
 [API coverage](#api-coverage) ·
 [Documentation](https://docs.rs/prusalink) ·
@@ -74,8 +75,13 @@ cargo add tokio --features macros,rt-multi-thread
 
 ## Quick start
 
-Find the credentials on the printer under **Settings → Network → PrusaLink** (user name
-`maker` plus a password), or in the PrusaLink web UI on a Raspberry Pi setup.
+**First, get the printer's address and credentials.** On MINI, MK4, XL and CORE One
+printers, open **Settings → Network → PrusaLink** on the printer: make sure **Enabled**
+is on, then note the **IPv4 Address**, the **User** (`maker`) and the **Password**. On an
+MK3 with a Raspberry Pi, use the user name and password you chose in the PrusaLink wizard.
+
+📖 **[Connecting to your printer](docs/printer-setup.md)** has step-by-step instructions
+for every model, including network setup and troubleshooting.
 
 ```rust
 use prusalink::{Auth, PrusaLink};
@@ -145,7 +151,8 @@ let printer = PrusaLink::builder("prusa-mk4.local") // scheme defaults to http:/
 ## Examples
 
 The [`examples/`](examples) directory has runnable programs. Each one reads its
-connection settings from environment variables:
+connection settings from environment variables or a `.env` file
+(see [`.env.example`](.env.example)):
 
 | Variable | Meaning |
 |---|---|
@@ -169,13 +176,18 @@ cargo run --example mock_printer      # terminal 1
 cargo run --example status            # terminal 2
 ```
 
-**With a real printer:**
+**With a real printer**, put your connection details in a `.env` file in the project
+folder. It is git-ignored, so your password never ends up on GitHub:
 
 ```sh
-export PRUSALINK_URL=http://192.168.1.50
-export PRUSALINK_PASSWORD=your-password
+cp .env.example .env      # then edit .env: PRUSALINK_URL, PRUSALINK_PASSWORD
+cargo run --example status
 cargo run --example monitor
 ```
+
+Variables set in your shell override `.env`. To point the examples back at the mock
+printer, run `PRUSALINK_URL=http://127.0.0.1:8088 cargo run --example status`, or move
+`.env` aside.
 
 <p align="center">
   <img src="docs/images/status.svg" alt="Output of the status example" width="49%">

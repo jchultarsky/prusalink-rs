@@ -31,8 +31,10 @@ cargo run --example mock_printer   # terminal 1
 cargo run --example status         # terminal 2
 ```
 
-To run against a real printer, set `PRUSALINK_URL` and `PRUSALINK_PASSWORD` (or
-`PRUSALINK_API_KEY`); see [`examples/common/mod.rs`](examples/common/mod.rs).
+To run against a real printer, copy `.env.example` to `.env` and fill in
+`PRUSALINK_URL` and `PRUSALINK_PASSWORD` (see [docs/printer-setup.md](docs/printer-setup.md)).
+`.env` is git-ignored. **Never commit real credentials**, and scrub serial numbers and
+passwords from fixtures and logs.
 
 ## Before you open a pull request
 

@@ -471,3 +471,32 @@ async fn digest_auth_wrong_password() {
         Error::Unauthorized
     ));
 }
+
+#[tokio::test]
+async fn connection_refused_gives_actionable_message() {
+    // Bind then drop a listener to get a local port that is (almost certainly) closed.
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let client = PrusaLink::new(format!("http://127.0.0.1:{port}"), Auth::None).unwrap();
+
+    let err = client.version().await.unwrap_err();
+    assert!(matches!(err, Error::Transport(_)), "{err:?}");
+    let msg = err.to_string();
+    assert!(
+        msg.contains("could not connect to http://127.0.0.1:"),
+        "{msg}"
+    );
+    assert!(msg.contains("PrusaLink is enabled"), "{msg}");
+}
+
+#[tokio::test]
+async fn unauthorized_message_points_to_printer_menu() {
+    assert!(
+        Error::Unauthorized
+            .to_string()
+            .contains("Settings > Network > PrusaLink")
+    );
+}
