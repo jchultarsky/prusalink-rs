@@ -28,6 +28,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Transfers: `transfer`, `stop_transfer`.
 - Cameras: `cameras`, `snapshot`, `camera_snapshot`.
 - Typed, forward-compatible models with `Unknown` enum fallbacks.
+- Support for Buddy firmware responses that differ from the API spec (checked on a MINI+
+  with firmware 9.2.0).
 - Examples: `status`, `monitor`, `files`, `upload`, `snapshot`, `mock_printer`.
 
 [Unreleased]: https://github.com/jchultarsky/prusalink-rs/compare/v0.1.0...HEAD

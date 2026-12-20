@@ -16,11 +16,12 @@ async fn main() -> prusalink::Result<()> {
         if !storage.available {
             continue;
         }
-        let free_gb = storage.free_space.unwrap_or_default() as f64 / 1e9;
-        println!(
-            "📁 {} ({:?}, {free_gb:.1} GB free)",
-            storage.path, storage.kind
-        );
+        // Some printers, such as the MINI, don't report free space.
+        let free = storage
+            .free_space
+            .map(|b| format!(", {:.1} GB free", b as f64 / 1e9))
+            .unwrap_or_default();
+        println!("📁 {} ({:?}{free})", storage.path, storage.kind);
 
         let root = printer.file(&storage.path, "/").await?;
         for entry in &root.children {

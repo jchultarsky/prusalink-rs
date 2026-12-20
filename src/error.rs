@@ -89,7 +89,8 @@ pub struct ApiErrorBody {
     pub code: Option<String>,
     /// Short error title.
     pub title: String,
-    /// Human-readable explanation.
+    /// Human-readable explanation; may be empty. Buddy firmware sends this as `message`.
+    #[serde(default, alias = "message")]
     pub text: String,
     /// Link to the matching help.prusa3d.com article.
     pub url: Option<String>,
@@ -145,6 +146,7 @@ fn io_error_code(err: &(dyn std::error::Error + 'static)) -> Option<i32> {
 
 fn message_suffix(details: Option<&ApiErrorBody>, message: Option<&str>) -> String {
     match (details, message) {
+        (Some(d), _) if d.text.is_empty() => format!(": {}", d.title),
         (Some(d), _) => format!(": {} ({})", d.title, d.text),
         (None, Some(m)) if !m.trim().is_empty() => format!(": {}", m.trim()),
         _ => String::new(),

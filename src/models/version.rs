@@ -11,6 +11,10 @@ pub struct Version {
     /// PrusaLink version, e.g. `"0.7.0"`.
     #[serde(default)]
     pub version: Option<String>,
+    /// PrusaLink server version, e.g. `"2.1.2"`. Buddy firmware sends this instead of
+    /// [`version`](Self::version).
+    #[serde(default)]
+    pub server: Option<String>,
     /// Printer hardware/model identifier, e.g. `"1.3.1"`.
     #[serde(default)]
     pub printer: Option<String>,
