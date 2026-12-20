@@ -20,6 +20,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Cameras: `cameras`, `snapshot`, `camera_snapshot`.
 - Typed, forward-compatible models with `Unknown` enum fallbacks.
 - Examples: `status`, `monitor`, `files`, `upload`, `snapshot`, `mock_printer`.
+- `camera` example: save a picture from a Buddy3D Camera with `ffmpeg`.
 
 [Unreleased]: https://github.com/jchultarsky/prusalink-rs/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/jchultarsky/prusalink-rs/releases/tag/v0.1.0
