@@ -20,7 +20,7 @@ plan-jobs = ["./release-verify"]
 # Publish jobs to run in CI
 publish-jobs = ["./publish-crates"]
 # Which actions to run on pull requests
-pr-run-mode = "upload"
+pr-run-mode = "plan"
 
 [dist.github-custom-job-permissions]
 publish-crates = { contents = "read" }
