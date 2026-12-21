@@ -14,6 +14,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `prusalink login` and `logout` keep the printer's password in the system keychain.
 - Releases include CLI binaries and installers for macOS (Apple silicon), Windows and Linux.
 - The mock printer accepts stop and delete requests, and has a folder to list.
+- Sample G-code files for the MINI and MINI+ in `examples/gcode`.
 
 ## [0.1.0] - 2026-12-20
 

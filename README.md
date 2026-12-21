@@ -191,6 +191,9 @@ connection settings from environment variables or a `.env` file
 | [`camera`](examples/camera.rs) | Save a picture from a Buddy3D Camera over RTSP (needs `ffmpeg`) |
 | [`mock_printer`](examples/mock_printer.rs) | A fake printer with a simulated print, for trying the others |
 
+**Nothing to print?** [`examples/gcode/`](examples/gcode) has small test files for the MINI and
+MINI+, from a dry run without heat to a 7-minute print.
+
 **No printer handy?** Start the mock printer and point the examples at it:
 
 ```sh
