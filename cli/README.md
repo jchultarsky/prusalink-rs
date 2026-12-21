@@ -12,7 +12,7 @@ without Prusa Connect or the cloud. The command is called `prusalink`.
 > The installers and binaries come with the first release after v0.1.0. Until then, use
 > `cargo install --git https://github.com/jchultarsky/prusalink-rs prusalink-cli`.
 
-**macOS and Linux**
+**macOS (Apple silicon) and Linux**
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/jchultarsky/prusalink-rs/releases/latest/download/prusalink-cli-installer.sh | sh
@@ -28,7 +28,7 @@ There is also an `.msi` installer on the
 [releases page](https://github.com/jchultarsky/prusalink-rs/releases/latest). It isn't
 signed, so Windows SmartScreen may warn about it.
 
-**With Cargo** (Rust 1.88 or newer)
+**With Cargo** (Rust 1.88 or newer; also the way to go on Intel Macs)
 
 ```sh
 cargo install prusalink-cli
@@ -40,7 +40,6 @@ plain archives with checksums:
 | System | Archive |
 |---|---|
 | macOS, Apple silicon | `prusalink-cli-aarch64-apple-darwin.tar.xz` |
-| macOS, Intel | `prusalink-cli-x86_64-apple-darwin.tar.xz` |
 | Windows, 64-bit | `prusalink-cli-x86_64-pc-windows-msvc.zip` |
 | Linux, x86-64 (glibc 2.35 or newer) | `prusalink-cli-x86_64-unknown-linux-gnu.tar.xz` |
 | Linux, ARM64, such as a 64-bit Raspberry Pi OS (glibc 2.35 or newer) | `prusalink-cli-aarch64-unknown-linux-gnu.tar.xz` |

@@ -165,7 +165,7 @@ prusalink monitor                        # follow the print until it ends
   <img src="docs/images/cli-status.svg" alt="Output of prusalink status with a progress bar and temperatures" width="700">
 </p>
 
-There are installers and prebuilt binaries for macOS, Windows and Linux, and the password is
+There are installers and prebuilt binaries for macOS (Apple silicon), Windows and Linux, and the password is
 kept in the system keychain. See **[the CLI guide](cli/README.md)** for installation and all
 commands. From a clone of this repository, `cargo run -- status` works too.
 
