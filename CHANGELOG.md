@@ -7,6 +7,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `prusalink-cli`, a command-line tool: `status`, `info`, `monitor`, `files`, `upload`,
+  `print`, `pause`, `resume`, `stop` and `delete`, with colored output and `RUST_LOG` control.
+- `prusalink login` and `logout` keep the printer's password in the system keychain.
+- Releases include CLI binaries and installers for macOS, Windows and Linux.
+- The mock printer accepts stop and delete requests, and has a folder to list.
+
 ## [0.1.0] - 2026-12-20
 
 ### Added

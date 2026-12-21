@@ -1,0 +1,51 @@
+[package]
+name = "prusalink-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Command-line tool for Prusa 3D printers: status, live progress, uploads and job control over PrusaLink"
+homepage.workspace = true
+repository.workspace = true
+readme = "README.md"
+license.workspace = true
+authors = ["The prusalink-rs contributors"]
+keywords = ["prusa", "prusalink", "3d-printing", "printer", "cli"]
+categories = ["command-line-utilities", "hardware-support"]
+exclude = ["/wix"]
+
+[package.metadata.wix]
+upgrade-guid = "2FC22751-5DD2-4715-9890-35B442B1BE57"
+path-guid = "13C30E71-DB3D-4085-9E12-D4F7C2EFAC94"
+license = false
+eula = false
+
+[[bin]]
+name = "prusalink"
+path = "src/main.rs"
+# The library has the same name, so documenting both would write to the same folder.
+doc = false
+
+[dependencies]
+anstream = "1"
+anstyle = "1"
+clap = { version = "4.6", features = ["env", "wrap_help"] }
+dotenvy = "0.15.7"
+etcetera = "0.11"
+indicatif = "0.18"
+keyring = "4.2"
+prusalink.workspace = true
+rpassword = "7"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["fs", "macros", "rt", "signal", "time"] }
+toml = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3.20", default-features = false, features = ["env-filter", "fmt", "std"] }
+
+[dev-dependencies]
+tempfile = "3"
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+wiremock = "0.6"
+
+[lints]
+workspace = true

@@ -159,6 +159,9 @@ Without Rust, `curl` performs the same check:
 curl --digest -u maker:PASSWORD-FROM-SCREEN http://192.168.1.50/api/v1/status
 ```
 
+The [`prusalink` command-line tool](../cli/README.md) can check and save the login too: run
+`prusalink login`.
+
 You can also open `http://192.168.1.50` in a browser. If the PrusaLink web page loads
 and accepts the login, the crate will work too. Prusa recommends Chrome or Firefox;
 Safari is known to have trouble with the login prompt.

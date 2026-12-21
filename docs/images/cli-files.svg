@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="834" height="308" viewBox="0 0 834 308">
+<style>text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:14px;white-space:pre}</style>
+<rect width="834" height="308" rx="10" fill="#1e1f29"/>
+<rect width="834" height="34" rx="10" fill="#2b2d3a"/><rect y="24" width="834" height="10" fill="#2b2d3a"/>
+<circle cx="20" cy="17" r="6" fill="#ff5f56"/><circle cx="40" cy="17" r="6" fill="#ffbd2e"/><circle cx="60" cy="17" r="6" fill="#27c93f"/>
+<text x="417.0" y="22" fill="#9aa0b4" text-anchor="middle" style="font-size:12px">prusalink files, errors and log messages</text>
+<text x="18" y="64"><tspan fill="#50fa7b">$</tspan><tspan fill="#f8f8f2"> prusalink files</tspan></text>
+<text x="18" y="84"><tspan fill="#f8f8f2" font-weight="bold">/usb</tspan><tspan fill="#8a8fa3">  15.0 GB free</tspan></text>
+<text x="18" y="104"><tspan fill="#f8f8f2">  </tspan><tspan fill="#6fa8ff" font-weight="bold">Parts/</tspan></text>
+<text x="18" y="124"><tspan fill="#f8f8f2">  3DBenchy_0.4n_0.2mm_PLA_MK4S_1h2m.bgcode  </tspan><tspan fill="#8a8fa3">  1.7 MB</tspan></text>
+<text x="18" y="144"><tspan fill="#f8f8f2">  calibration_cube_20mm.bgcode              </tspan><tspan fill="#8a8fa3">402.1 kB</tspan></text>
+<text x="18" y="164"></text>
+<text x="18" y="184"><tspan fill="#50fa7b">$</tspan><tspan fill="#f8f8f2"> prusalink print cube.bgcode</tspan></text>
+<text x="18" y="204"><tspan fill="#ff5555" font-weight="bold">ERROR</tspan><tspan fill="#f8f8f2"> Can&#x27;t start a print now (the printer&#x27;s state is Printing)</tspan></text>
+<text x="18" y="224"><tspan fill="#f8f8f2">      </tspan><tspan fill="#5fd7e6">hint:</tspan><tspan fill="#f8f8f2">  Wait for the current print (`prusalink monitor`) or cancel it (`prusalink stop`).</tspan></text>
+<text x="18" y="244"></text>
+<text x="18" y="264"><tspan fill="#50fa7b">$</tspan><tspan fill="#f8f8f2"> prusalink pause</tspan></text>
+<text x="18" y="284"><tspan fill="#50fa7b" font-weight="bold"> INFO</tspan><tspan fill="#f8f8f2"> Pausing 3DBenchy_0.4n_0.2mm_PLA_MK4S_1h2m.bgcode. Continue with `prusalink resume`</tspan></text>
+</svg>
