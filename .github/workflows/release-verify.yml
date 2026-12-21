@@ -1,0 +1,33 @@
+# Runs before anything is built for a release. Called by release.yml (see dist-workspace.toml).
+name: Verify release
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tag matches the version of both crates
+        if: github.ref_type == 'tag'
+        run: |
+          cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | "\(.name) \(.version)"' \
+            | while read -r name version; do
+                if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+                  echo "::error::Tag ${GITHUB_REF_NAME} does not match ${name} ${version}"
+                  exit 1
+                fi
+              done
+      - run: cargo test --workspace --all-features
+      - run: cargo publish --workspace --dry-run

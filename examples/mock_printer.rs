@@ -9,6 +9,9 @@
 //! cargo run --example status
 //! cargo run --example monitor
 //! ```
+//!
+//! It accepts pause, resume, stop, upload and delete requests, but the simulated print
+//! and the file list don't change.
 
 use std::net::TcpListener;
 use std::time::Instant;
@@ -153,6 +156,22 @@ async fn main() {
                   "read_only": false, "m_timestamp": 1_734_000_000 }
             ]
         })))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/files/usb/PARTS"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "type": "FOLDER", "name": "PARTS", "display_name": "Parts", "read_only": false,
+            "children": [
+                { "name": "LID~1.BGC", "display_name": "enclosure_lid.bgcode",
+                  "type": "PRINT_FILE", "read_only": false, "size": 2_904_511, "m_timestamp": 1_734_050_000 }
+            ]
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("DELETE"))
+        .and(path_regex(r"^/api/v1/(job/\d+|files/.+)$"))
+        .respond_with(ResponseTemplate::new(204))
         .mount(&server)
         .await;
     Mock::given(method("PUT"))

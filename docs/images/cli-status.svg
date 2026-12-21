@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="328" viewBox="0 0 600 328">
+<style>text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:14px;white-space:pre}</style>
+<rect width="600" height="328" rx="10" fill="#1e1f29"/>
+<rect width="600" height="34" rx="10" fill="#2b2d3a"/><rect y="24" width="600" height="10" fill="#2b2d3a"/>
+<circle cx="20" cy="17" r="6" fill="#ff5f56"/><circle cx="40" cy="17" r="6" fill="#ffbd2e"/><circle cx="60" cy="17" r="6" fill="#27c93f"/>
+<text x="300.0" y="22" fill="#9aa0b4" text-anchor="middle" style="font-size:12px">prusalink status</text>
+<text x="18" y="64"><tspan fill="#50fa7b">$</tspan><tspan fill="#f8f8f2"> prusalink status</tspan></text>
+<text x="18" y="84"><tspan fill="#f8f8f2" font-weight="bold">Workshop MK4S</tspan><tspan fill="#f8f8f2">  </tspan><tspan fill="#ff8700" font-weight="bold">● Printing</tspan><tspan fill="#f8f8f2">  </tspan><tspan fill="#8a8fa3">Garage</tspan></text>
+<text x="18" y="104"></text>
+<text x="18" y="124"><tspan fill="#f8f8f2">  </tspan><tspan fill="#f8f8f2" font-weight="bold">3DBenchy_0.4n_0.2mm_PLA_MK4S_1h2m.bgcode</tspan><tspan fill="#f8f8f2"> </tspan><tspan fill="#8a8fa3">(job 271)</tspan></text>
+<text x="18" y="144"><tspan fill="#f8f8f2">  </tspan><tspan fill="#ff8700">━━━━━━━━━━━━━━━━━━━━━</tspan><tspan fill="#8a8fa3">───────────────────</tspan><tspan fill="#f8f8f2"> </tspan><tspan fill="#f8f8f2" font-weight="bold">54%</tspan></text>
+<text x="18" y="164"><tspan fill="#f8f8f2">  33m 18s elapsed · 28m 48s left</tspan></text>
+<text x="18" y="184"></text>
+<text x="18" y="204"><tspan fill="#f8f8f2">  </tspan><tspan fill="#8a8fa3">Nozzle    </tspan><tspan fill="#f8f8f2"> </tspan><tspan fill="#ff5555">215.4 °C</tspan><tspan fill="#f8f8f2"> </tspan><tspan fill="#8a8fa3">→ 215 °C</tspan></text>
+<text x="18" y="224"><tspan fill="#f8f8f2">  </tspan><tspan fill="#8a8fa3">Bed       </tspan><tspan fill="#f8f8f2"> </tspan><tspan fill="#f1c40f">60.1 °C</tspan><tspan fill="#f8f8f2"> </tspan><tspan fill="#8a8fa3">→ 60 °C</tspan></text>
+<text x="18" y="244"><tspan fill="#f8f8f2">  </tspan><tspan fill="#8a8fa3">Z height  </tspan><tspan fill="#f8f8f2"> 25.75 mm</tspan></text>
+<text x="18" y="264"><tspan fill="#f8f8f2">  </tspan><tspan fill="#8a8fa3">Speed     </tspan><tspan fill="#f8f8f2"> 100%</tspan></text>
+<text x="18" y="284"><tspan fill="#f8f8f2">  </tspan><tspan fill="#8a8fa3">Flow      </tspan><tspan fill="#f8f8f2"> 100%</tspan></text>
+<text x="18" y="304"><tspan fill="#f8f8f2">  </tspan><tspan fill="#8a8fa3">Fans      </tspan><tspan fill="#f8f8f2"> hotend 5300 rpm · print 3900 rpm</tspan></text>
+</svg>

@@ -17,6 +17,7 @@
 [![Built with Claude Code](https://img.shields.io/badge/built%20with-Claude%20Code-D97757.svg?logo=claude&logoColor=white)](#ai-assisted-development)
 
 [Quick start](#quick-start) ·
+[Command-line tool](#command-line-tool) ·
 [Printer setup](docs/printer-setup.md) ·
 [Examples](#examples) ·
 [API coverage](#api-coverage) ·
@@ -149,6 +150,25 @@ let printer = PrusaLink::builder("prusa-mk4.local") // scheme defaults to http:/
     .build()?;
 ```
 
+## Command-line tool
+
+Don't need to write code? The `prusalink` command does the everyday things from a terminal:
+
+```sh
+prusalink login                          # save the address and password once
+prusalink status
+prusalink upload benchy.bgcode --print
+prusalink monitor                        # follow the print until it ends
+```
+
+<p align="center">
+  <img src="docs/images/cli-status.svg" alt="Output of prusalink status with a progress bar and temperatures" width="700">
+</p>
+
+There are installers and prebuilt binaries for macOS (Apple silicon), Windows and Linux, and the password is
+kept in the system keychain. See **[the CLI guide](cli/README.md)** for installation and all
+commands. From a clone of this repository, `cargo run -- status` works too.
+
 ## Examples
 
 The [`examples/`](examples) directory has runnable programs. Each one reads its
@@ -229,7 +249,6 @@ printer, run `PRUSALINK_URL=http://127.0.0.1:8088 cargo run --example status`, o
 - [ ] Folder creation and streaming uploads with progress callbacks
 - [ ] Legacy OctoPrint-compatible endpoints for older firmware
 - [ ] A `blocking` client feature
-- [ ] A `prusalink` command-line tool
 - [ ] Polling helper that yields a `Stream` of status updates
 
 Ideas and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
