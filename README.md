@@ -14,6 +14,7 @@
 [![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)](#platform-support)
 [![unsafe forbidden](https://img.shields.io/badge/unsafe-forbidden-success.svg)](https://github.com/rust-secure-code/safety-dance/)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![Built with Claude Code](https://img.shields.io/badge/built%20with-Claude%20Code-D97757.svg?logo=claude&logoColor=white)](#ai-assisted-development)
 
 [Quick start](#quick-start) ·
 [Printer setup](docs/printer-setup.md) ·
@@ -253,6 +254,16 @@ the MSRV is treated as a minor-version change.
 PrusaLink is meant for trusted local networks and is served over plain HTTP. Digest auth
 protects the password but not the traffic. Don't expose a printer to the internet; use a VPN
 or an HTTPS reverse proxy. To report a vulnerability in this crate, see [SECURITY.md](SECURITY.md).
+
+## AI-assisted development
+
+This crate is developed with substantial help from AI, mainly
+[Claude Code](https://claude.com/claude-code) by Anthropic. Most of the code, tests and
+documentation were drafted by AI. The maintainer decides what gets built, reviews every
+change before it is merged, and tests it against a real printer (an Original Prusa MINI+).
+CI runs the full test suite, Clippy and dependency audits on every change.
+
+If you find a bug, please [open an issue](https://github.com/jchultarsky/prusalink-rs/issues).
 
 ## Contributing
 
