@@ -9,9 +9,6 @@ without Prusa Connect or the cloud. The command is called `prusalink`.
 
 ## Install
 
-> The installers and binaries come with the first release after v0.1.0. Until then, use
-> `cargo install --git https://github.com/jchultarsky/prusalink-rs prusalink-cli`.
-
 **macOS (Apple silicon) and Linux**
 
 ```sh
