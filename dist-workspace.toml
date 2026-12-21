@@ -20,7 +20,7 @@ plan-jobs = ["./release-verify"]
 # Publish jobs to run in CI
 publish-jobs = ["./publish-crates"]
 # Which actions to run on pull requests
-pr-run-mode = "plan"
+pr-run-mode = "upload"
 
 [dist.github-custom-job-permissions]
 publish-crates = { contents = "read" }
@@ -29,3 +29,5 @@ publish-crates = { contents = "read" }
 global = "ubuntu-22.04"
 x86_64-unknown-linux-gnu = "ubuntu-22.04"
 aarch64-unknown-linux-gnu = "ubuntu-22.04-arm"
+# Built on Intel, because GitHub's Apple silicon runners can be unavailable for a long time.
+aarch64-apple-darwin = { runner = "macos-15-intel", host = "x86_64-apple-darwin" }
