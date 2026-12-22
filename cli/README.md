@@ -21,6 +21,9 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/jchultarsky/prusalink-r
 powershell -ExecutionPolicy Bypass -c "irm https://github.com/jchultarsky/prusalink-rs/releases/latest/download/prusalink-cli-installer.ps1 | iex"
 ```
 
+If `prusalink` isn't found afterwards, open a new terminal. The installer adds `~/.cargo/bin`
+to your `PATH`, and terminals that are already open don't see the change.
+
 There is also an `.msi` installer on the
 [releases page](https://github.com/jchultarsky/prusalink-rs/releases/latest). It isn't
 signed, so Windows SmartScreen may warn about it.
@@ -44,9 +47,18 @@ plain archives with checksums:
 The macOS binaries aren't notarized. macOS blocks them if you download the archive with a
 browser; the install script isn't affected.
 
-**Uninstall:** run `prusalink logout`, then delete `prusalink` from `~/.cargo/bin`
-(`%USERPROFILE%\.cargo\bin` on Windows), run `cargo uninstall prusalink-cli`, or remove it in
-Windows Settings, depending on how you installed it.
+**Uninstall:** run `prusalink logout` first, then remove the command the way you installed it:
+
+- **Install script:** delete `prusalink` from `~/.cargo/bin` (`%USERPROFILE%\.cargo\bin` on
+  Windows). On macOS and Linux, also delete the folder `~/.config/prusalink-cli` and the file
+  `~/.config/fish/conf.d/prusalink-cli.env.fish`. On Windows, delete
+  `%LOCALAPPDATA%\prusalink-cli`.
+- **Cargo:** `cargo uninstall prusalink-cli`
+- **`.msi`:** remove it in Windows Settings.
+
+On macOS and Linux, the install script also adds the line `. "$HOME/.cargo/env"` to shell
+profiles such as `.profile` and `.zshrc`. Rust's own installer uses the same line, so remove it
+only if you don't have Rust installed.
 
 ## Set up
 
