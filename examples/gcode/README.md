@@ -13,6 +13,9 @@ first, but don't rely on that to run them on another printer.
 
 Start with `motion-test.gcode`.
 
+`motion-test.gcode` has run to the end on a real MINI+. `heat-test.gcode` and
+`small-print.gcode` have only been tried with the mock printer, so watch them closely.
+
 > [!WARNING]
 > These files move and heat a real machine. Clear the bed and stay near the printer.
 > `small-print.gcode` needs a 0.4 mm nozzle and PLA loaded.
