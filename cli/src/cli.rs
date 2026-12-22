@@ -55,6 +55,7 @@ pub(crate) fn command() -> Command {
             Command::new("info").about("Show the printer's name, model details and firmware"),
         )
         .subcommand(monitor())
+        .subcommand(mirador())
         .subcommand(files())
         .subcommand(upload())
         .subcommand(
@@ -162,15 +163,34 @@ fn monitor() -> Command {
              Exits with an error if the print fails or is stopped, so it can be chained: \
              prusalink monitor && say done",
         )
-        .arg(
-            Arg::new("interval")
-                .short('i')
-                .long("interval")
-                .value_name("SECONDS")
-                .value_parser(value_parser!(u64).range(1..=3600))
-                .default_value("2")
-                .help("Time between updates"),
+        .arg(interval("2"))
+}
+
+fn mirador() -> Command {
+    Command::new("mirador")
+        .about("Show the printer in a panel of the Mirador dashboard")
+        .long_about(
+            "Show the printer in a panel of the Mirador terminal dashboard \
+             (https://github.com/jchultarsky/mirador).\n\n\
+             Mirador starts this command itself. Run `prusalink login` once, then add these \
+             lines to Mirador's config (`mirador --config-path` shows where it is) and press w \
+             in Mirador to switch the panel on:\n\n  \
+             [[plugins]]\n  \
+             id = \"printer\"\n  \
+             command = [\"prusalink\", \"mirador\"]\n\n\
+             The panel only reads from the printer. It can't pause or stop a print.",
         )
+        .arg(interval("10"))
+}
+
+fn interval(default: &'static str) -> Arg {
+    Arg::new("interval")
+        .short('i')
+        .long("interval")
+        .value_name("SECONDS")
+        .value_parser(value_parser!(u64).range(1..=3600))
+        .default_value(default)
+        .help("Time between updates")
 }
 
 fn files() -> Command {

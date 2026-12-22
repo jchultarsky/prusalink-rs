@@ -67,6 +67,10 @@ cargo test --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
 ```
 
+None of them may print a warning, including Cargo's own about `Cargo.toml`. Newer toolchains
+warn about more, so run `rustup update stable` first. `CARGO_BUILD_WARNINGS=deny` turns every
+warning into an error, as in CI.
+
 Please also:
 
 - Add or update tests. New endpoints need a wiremock test in `tests/client.rs`, ideally

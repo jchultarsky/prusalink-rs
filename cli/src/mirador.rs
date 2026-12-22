@@ -1,0 +1,686 @@
+//! `mirador`: a printer panel for the [Mirador](https://github.com/jchultarsky/mirador)
+//! terminal dashboard.
+//!
+//! Mirador starts this command and exchanges JSON lines with it, as described in its
+//! `docs/plugin-protocol.md` (version 1). The panel only reads from the printer.
+
+use std::fmt::Write as _;
+use std::io::{self, BufRead, IsTerminal};
+use std::time::{Duration, SystemTime};
+
+use clap::ArgMatches;
+use prusalink::models::PrinterStatus;
+use prusalink::{Error, PrinterState, PrusaLink, Status};
+use serde::{Deserialize, Serialize};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+
+use crate::error::{CliError, Result};
+use crate::settings;
+use crate::ui::{self, clean};
+
+const PROTOCOL: u16 = 1;
+
+/// How often Mirador may ask for a redraw. The panel shows nothing finer than minutes.
+const REFRESH_MS: u32 = 1000;
+
+/// Longest wait between attempts while the printer doesn't answer, unless `--interval` is longer.
+const MAX_RETRY: Duration = Duration::from_secs(60);
+
+/// How much longer than the update interval a reading may be shown as current. Wi-Fi
+/// printers drop out now and then, and one missed update shouldn't change the panel.
+const GRACE: Duration = Duration::from_secs(30);
+
+/// When a login lookup takes this long, the system is probably asking for permission.
+const KEYCHAIN_PROMPT: Duration = Duration::from_secs(3);
+
+// ----- protocol ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum FromMirador {
+    Hello {
+        protocol: u16,
+    },
+    Resize {
+        columns: u16,
+    },
+    Tick,
+    Shutdown,
+    /// Focus, and input that this panel doesn't use.
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum ToMirador<'a> {
+    Ready {
+        protocol: u16,
+        title: &'a str,
+        refresh_ms: u32,
+    },
+    Frame {
+        revision: u64,
+        #[serde(flatten)]
+        view: &'a View,
+    },
+    Watch {
+        text: &'a str,
+    },
+}
+
+/// What the panel shows.
+#[derive(Debug, Default, Clone, PartialEq, Serialize)]
+struct View {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    counter: Option<String>,
+    lines: Vec<Line>,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Serialize)]
+struct Line {
+    spans: Vec<Span>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct Span {
+    text: String,
+    fg: &'static str,
+    bold: bool,
+}
+
+impl Line {
+    fn of(fg: &'static str, text: impl Into<String>) -> Self {
+        Self::default().and(fg, text)
+    }
+
+    fn and(mut self, fg: &'static str, text: impl Into<String>) -> Self {
+        self.spans.push(Span {
+            text: text.into(),
+            fg,
+            bold: false,
+        });
+        self
+    }
+
+    fn bold(mut self) -> Self {
+        for span in &mut self.spans {
+            span.bold = true;
+        }
+        self
+    }
+}
+
+const TEXT: &str = "theme:text";
+const MUTED: &str = "theme:muted";
+const LABEL: &str = "theme:label";
+const ACCENT: &str = "theme:accent";
+const SUCCESS: &str = "theme:success";
+const WARNING: &str = "theme:warning";
+const ERROR: &str = "theme:error";
+const TRACK: &str = "theme:track";
+
+fn send(message: &ToMirador<'_>) -> Result<()> {
+    let line = serde_json::to_string(message).expect("messages are plain data");
+    ui::print(&format!("{line}\n"))
+}
+
+/// Read Mirador's messages on a thread of their own. A plain thread, because a pending read
+/// on one of tokio's would keep the process from exiting.
+fn listen() -> UnboundedReceiver<FromMirador> {
+    let (tx, rx) = unbounded_channel();
+    std::thread::spawn(move || {
+        for line in io::stdin().lock().lines() {
+            let Ok(line) = line else { break };
+            // The line itself stays out of the log: it can hold what the person typed.
+            let message = serde_json::from_str(&line).unwrap_or_else(|_| {
+                tracing::debug!("Ignored a message that can't be read");
+                FromMirador::Other
+            });
+            if tx.send(message).is_err() {
+                break;
+            }
+        }
+    });
+    rx
+}
+
+// ----- the command ------------------------------------------------------------------------
+
+/// `prusalink mirador`
+pub(crate) async fn run(args: &ArgMatches) -> Result<()> {
+    if io::stdin().is_terminal() {
+        return Err(
+            CliError::new("This command is started by the Mirador dashboard, not by hand").hint(
+                "Run `prusalink mirador --help` for the lines to add to Mirador's config. To \
+                 follow a print here, use `prusalink monitor`.",
+            ),
+        );
+    }
+
+    let mut host = listen();
+    match host.recv().await {
+        Some(FromMirador::Hello { protocol: PROTOCOL }) => {}
+        Some(FromMirador::Hello { protocol }) => {
+            return Err(CliError::new(format!(
+                "Mirador speaks version {protocol} of its panel protocol, but this command knows \
+                 version {PROTOCOL}"
+            ))
+            .hint("Update prusalink or Mirador."));
+        }
+        _ => return Err(CliError::new("Mirador didn't introduce itself")),
+    }
+    // Mirador waits five seconds for this. Reading the keychain can take longer, because the
+    // system may ask the person first, so that has to come later.
+    send(&ToMirador::Ready {
+        protocol: PROTOCOL,
+        title: "Printer",
+        refresh_ms: REFRESH_MS,
+    })?;
+
+    let interval = Duration::from_secs(*args.get_one::<u64>("interval").expect("has a default"));
+    let mut panel = Panel::new(interval);
+    let (tx, mut updates) = unbounded_channel();
+    let polling = poll(args, interval, tx);
+    tokio::pin!(polling);
+
+    let mut shown = None;
+    let mut revision = 0;
+    loop {
+        let view = panel.view(SystemTime::now());
+        if shown.as_ref() != Some(&view) {
+            revision += 1;
+            send(&ToMirador::Frame {
+                revision,
+                view: &view,
+            })?;
+            shown = Some(view);
+        }
+        tokio::select! {
+            message = host.recv() => match message {
+                None | Some(FromMirador::Shutdown) => return Ok(()),
+                Some(FromMirador::Resize { columns }) => panel.columns = columns.into(),
+                Some(_) => {}
+            },
+            Some(update) = updates.recv() => {
+                if let Some(event) = panel.apply(update) {
+                    send(&ToMirador::Watch { text: &event })?;
+                }
+            }
+            error = &mut polling => return Err(error),
+        }
+    }
+}
+
+// ----- polling ----------------------------------------------------------------------------
+
+enum Update {
+    /// Looking up the login started, or ended (`None`).
+    Login(Option<SystemTime>),
+    Reading(Box<Reading>),
+    Problem(Problem),
+}
+
+struct Reading {
+    status: Status,
+    /// Name of the file being printed.
+    file: Option<String>,
+    at: SystemTime,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Problem {
+    Unreachable,
+    Unauthorized,
+    /// Something answered, but not with a status.
+    BadAnswer,
+}
+
+impl From<&Error> for Problem {
+    fn from(error: &Error) -> Self {
+        match error {
+            Error::Transport(_) => Self::Unreachable,
+            Error::Unauthorized => Self::Unauthorized,
+            _ => Self::BadAnswer,
+        }
+    }
+}
+
+/// Keep reading the printer's status. Only returns if there is no usable login.
+async fn poll(args: &ArgMatches, interval: Duration, updates: UnboundedSender<Update>) -> CliError {
+    let mut printer = None;
+    let mut job = None;
+    let mut wait = interval;
+    loop {
+        let client = if let Some(client) = printer.take() {
+            client
+        } else {
+            let _ = updates.send(Update::Login(Some(SystemTime::now())));
+            let client = match connect(args).await {
+                Ok(client) => client,
+                Err(e) => return e,
+            };
+            let _ = updates.send(Update::Login(None));
+            client
+        };
+        let update = match read(&client, &mut job).await {
+            Ok(reading) => {
+                wait = interval;
+                printer = Some(client);
+                Update::Reading(Box::new(reading))
+            }
+            Err(e) => {
+                tracing::debug!(error = %e, "Can't read the printer's status");
+                wait = (wait * 2).min(MAX_RETRY.max(interval));
+                // After a refused password, look up the login again: `prusalink login` may
+                // have saved a new one.
+                if !matches!(e, Error::Unauthorized) {
+                    printer = Some(client);
+                }
+                Update::Problem(Problem::from(&e))
+            }
+        };
+        // Fails only when the panel is closing.
+        let _ = updates.send(update);
+        tokio::time::sleep(wait).await;
+    }
+}
+
+async fn connect(args: &ArgMatches) -> Result<PrusaLink> {
+    crate::connect(args, settings::resolve(args).await?)
+}
+
+/// The job whose name was looked up last.
+struct KnownJob {
+    id: Option<u64>,
+    file: Option<String>,
+}
+
+async fn read(printer: &PrusaLink, known: &mut Option<KnownJob>) -> prusalink::Result<Reading> {
+    let status = printer.status().await?;
+    match &status.job {
+        None => *known = None,
+        // The status doesn't include the file name, so ask for it once per job.
+        Some(job) if known.as_ref().is_none_or(|known| known.id != job.id) => {
+            *known = match printer.job().await {
+                Ok(current) => current.map(|current| KnownJob {
+                    id: job.id,
+                    file: current.display_name().map(clean),
+                }),
+                Err(e) => {
+                    tracing::debug!(error = %e, "Can't read the job's name");
+                    None
+                }
+            };
+        }
+        Some(_) => {}
+    }
+    Ok(Reading {
+        status,
+        file: known.as_ref().and_then(|known| known.file.clone()),
+        at: SystemTime::now(),
+    })
+}
+
+// ----- the panel --------------------------------------------------------------------------
+
+struct Panel {
+    columns: usize,
+    /// How long a reading counts as current.
+    fresh_for: Duration,
+    reading: Option<Box<Reading>>,
+    /// When looking up the login started, while that goes on.
+    login: Option<SystemTime>,
+    /// Why the latest attempt failed, if it did.
+    problem: Option<Problem>,
+    /// The print that was seen running, for reporting its end.
+    running: Option<String>,
+}
+
+impl Panel {
+    fn new(interval: Duration) -> Self {
+        Self {
+            columns: 40,
+            fresh_for: interval + GRACE,
+            reading: None,
+            login: None,
+            problem: None,
+            running: None,
+        }
+    }
+
+    /// Take in news from the printer. Returns what to write to the Watch Log, if a print ended.
+    fn apply(&mut self, update: Update) -> Option<String> {
+        let reading = match update {
+            Update::Login(since) => {
+                self.login = since;
+                return None;
+            }
+            Update::Problem(problem) => {
+                self.problem = Some(problem);
+                return None;
+            }
+            Update::Reading(reading) => reading,
+        };
+        self.problem = None;
+        let state = reading.status.printer.state;
+        let file = reading.file.clone();
+        self.reading = Some(reading);
+
+        if state.has_active_job() {
+            let name = file.or(self.running.take());
+            self.running = Some(name.unwrap_or_else(|| "The print".into()));
+            return None;
+        }
+        let ending = match state {
+            PrinterState::Finished => "finished",
+            PrinterState::Stopped => "was stopped",
+            PrinterState::Error => "failed: the printer reports an error",
+            PrinterState::Idle | PrinterState::Ready => "is no longer printing",
+            // Such as waiting for filament. The print may go on.
+            _ => return None,
+        };
+        self.running.take().map(|name| format!("{name} {ending}"))
+    }
+
+    fn view(&self, now: SystemTime) -> View {
+        // Only the keychain takes this long, when the system asks the person first. Its
+        // window is easy to miss behind a full-screen terminal.
+        if let Some(since) = self.login
+            && now.duration_since(since).unwrap_or_default() >= KEYCHAIN_PROMPT
+        {
+            return View {
+                counter: None,
+                lines: vec![
+                    Line::of(WARNING, "Waiting for the keychain").bold(),
+                    Line::of(MUTED, "Look for a window that asks for access to it."),
+                ],
+            };
+        }
+        let Some(reading) = &self.reading else {
+            return View {
+                counter: None,
+                lines: self.problem.map_or_else(
+                    || vec![Line::of(MUTED, "Connecting to the printer")],
+                    explain,
+                ),
+            };
+        };
+        // The wall clock, because `Instant` stands still while a Mac sleeps.
+        let age = now.duration_since(reading.at).unwrap_or_default();
+        if age <= self.fresh_for && self.problem != Some(Problem::Unauthorized) {
+            return self.current(reading);
+        }
+
+        // Don't let old numbers pass for current ones.
+        let mut lines = self
+            .problem
+            .map_or_else(|| vec![Line::of(MUTED, "Waiting for the printer")], explain);
+        let mut last = format!(
+            "Last seen {}: {}",
+            ago(age),
+            reading.status.printer.state.to_string().to_lowercase()
+        );
+        if reading.status.printer.state.has_active_job()
+            && let Some(progress) = progress(&reading.status)
+        {
+            let _ = write!(last, ", {progress:.0}%");
+        }
+        lines.push(Line::of(MUTED, last));
+        View {
+            counter: None,
+            lines,
+        }
+    }
+
+    fn current(&self, reading: &Reading) -> View {
+        let printer = &reading.status.printer;
+        let mut view = View {
+            counter: None,
+            lines: vec![
+                Line::of(state_color(printer.state), format!("● {}", printer.state)).bold(),
+            ],
+        };
+        if let Some(job) = &reading.status.job {
+            let running = !has_ended(printer.state);
+            if running && let Some(left) = job.time_remaining.filter(|left| *left > 0) {
+                view.lines[0].spans.push(Span {
+                    text: format!("  {} left", minutes(left)),
+                    fg: TEXT,
+                    bold: false,
+                });
+            }
+            if let Some(file) = &reading.file {
+                view.lines.push(Line::of(TEXT, shorten(file, self.columns)));
+            }
+            if running && let Some(progress) = progress(&reading.status) {
+                view.counter = Some(format!("{progress:.0}%"));
+                view.lines.push(bar(progress, self.columns));
+            }
+        }
+        view.lines.push(temperatures(printer));
+        view
+    }
+}
+
+fn explain(problem: Problem) -> Vec<Line> {
+    let (color, headline, hint) = match problem {
+        Problem::Unreachable => (
+            MUTED,
+            "Not reachable",
+            "It may be off, or on another network.",
+        ),
+        Problem::Unauthorized => (
+            ERROR,
+            "Password refused",
+            "Run `prusalink login` in a terminal.",
+        ),
+        Problem::BadAnswer => (
+            WARNING,
+            "Unexpected answer",
+            "It may be starting up, or another device has its address.",
+        ),
+    };
+    vec![Line::of(color, headline).bold(), Line::of(MUTED, hint)]
+}
+
+fn has_ended(state: PrinterState) -> bool {
+    state.can_start_print() || state == PrinterState::Error
+}
+
+fn state_color(state: PrinterState) -> &'static str {
+    match state {
+        PrinterState::Printing | PrinterState::Busy => ACCENT,
+        PrinterState::Finished => SUCCESS,
+        PrinterState::Paused | PrinterState::Attention => WARNING,
+        PrinterState::Error => ERROR,
+        _ => TEXT,
+    }
+}
+
+/// Progress in percent, rounded down so that 100% means done.
+fn progress(status: &Status) -> Option<f64> {
+    let progress = status.job.as_ref()?.progress?;
+    Some(progress.clamp(0.0, 100.0).floor())
+}
+
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss
+)]
+fn bar(percent: f64, width: usize) -> Line {
+    let filled = (percent / 100.0 * width as f64).round() as usize;
+    Line::of(ACCENT, "━".repeat(filled)).and(TRACK, "─".repeat(width.saturating_sub(filled)))
+}
+
+fn temperatures(printer: &PrinterStatus) -> Line {
+    let one = |current: Option<f64>, target: Option<f64>| match (current, target) {
+        (None, _) => "–".to_owned(),
+        // Show the target only while it is still some way off.
+        (Some(current), Some(target)) if target > 0.0 && (target - current).abs() >= 3.0 => {
+            format!("{current:.0} → {target:.0} °C")
+        }
+        (Some(current), _) => format!("{current:.0} °C"),
+    };
+    Line::of(LABEL, "Nozzle ")
+        .and(TEXT, one(printer.temp_nozzle, printer.target_nozzle))
+        .and(LABEL, "  Bed ")
+        .and(TEXT, one(printer.temp_bed, printer.target_bed))
+}
+
+/// A duration in whole minutes, so that the panel doesn't change all the time.
+fn minutes(secs: u64) -> String {
+    match (secs / 3600, secs % 3600 / 60) {
+        (0, 0) => "<1m".into(),
+        (0, m) => format!("{m}m"),
+        (h, m) => format!("{h}h {m:02}m"),
+    }
+}
+
+fn ago(age: Duration) -> String {
+    match age.as_secs() {
+        secs @ 0..86_400 => format!("{} ago", minutes(secs)),
+        secs => format!("{}d ago", secs / 86_400),
+    }
+}
+
+/// Cut a name to `width` characters. Mirador takes care of characters that are wider.
+fn shorten(name: &str, width: usize) -> String {
+    if name.chars().count() <= width {
+        return name.to_owned();
+    }
+    let mut short: String = name.chars().take(width.saturating_sub(1)).collect();
+    short.push('…');
+    short
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    const INTERVAL: Duration = Duration::from_secs(10);
+
+    fn reading(state: &str) -> Update {
+        let status = json!({
+            "printer": {"state": state, "temp_nozzle": 120.4, "target_nozzle": 215.0,
+                        "temp_bed": 59.8, "target_bed": 60.0},
+            "job": {"id": 7, "progress": 42.7, "time_remaining": 3725}
+        });
+        Update::Reading(Box::new(Reading {
+            status: serde_json::from_value(status).unwrap(),
+            file: Some("lid.bgcode".into()),
+            at: SystemTime::UNIX_EPOCH,
+        }))
+    }
+
+    fn text(panel: &Panel, age: u64) -> Vec<String> {
+        let view = panel.view(SystemTime::UNIX_EPOCH + Duration::from_secs(age));
+        let line = |line: &Line| line.spans.iter().map(|s| s.text.as_str()).collect();
+        view.lines.iter().map(line).collect()
+    }
+
+    #[test]
+    fn a_print_is_shown_in_four_lines() {
+        let mut panel = Panel::new(INTERVAL);
+        panel.columns = 10;
+        assert_eq!(panel.apply(reading("PRINTING")), None);
+        assert_eq!(
+            text(&panel, 0),
+            [
+                "● Printing  1h 02m left",
+                "lid.bgcode",
+                "━━━━──────",
+                "Nozzle 120 → 215 °C  Bed 60 °C"
+            ]
+        );
+        assert_eq!(
+            panel.view(SystemTime::UNIX_EPOCH).counter.as_deref(),
+            Some("42%")
+        );
+    }
+
+    #[test]
+    fn a_finished_print_has_no_progress() {
+        let mut panel = Panel::new(INTERVAL);
+        panel.apply(reading("FINISHED"));
+        assert_eq!(text(&panel, 0)[..2], ["● Finished", "lid.bgcode"]);
+        assert_eq!(panel.view(SystemTime::UNIX_EPOCH).counter, None);
+    }
+
+    #[test]
+    fn a_missed_update_changes_nothing_but_old_numbers_go_away() {
+        let mut panel = Panel::new(INTERVAL);
+        panel.apply(reading("PRINTING"));
+        let before = text(&panel, 0);
+        panel.apply(Update::Problem(Problem::Unreachable));
+        assert_eq!(text(&panel, 40), before);
+        assert_eq!(
+            text(&panel, 720),
+            [
+                "Not reachable",
+                "It may be off, or on another network.",
+                "Last seen 12m ago: printing, 42%"
+            ]
+        );
+        assert_eq!(
+            panel.view(SystemTime::UNIX_EPOCH + INTERVAL * 60).counter,
+            None
+        );
+    }
+
+    #[test]
+    fn numbers_from_before_a_sleep_are_not_current() {
+        let mut panel = Panel::new(INTERVAL);
+        panel.apply(reading("IDLE"));
+        assert_eq!(
+            text(&panel, 200_000),
+            ["Waiting for the printer", "Last seen 2d ago: idle"]
+        );
+    }
+
+    #[test]
+    fn a_refused_password_shows_at_once() {
+        let mut panel = Panel::new(INTERVAL);
+        panel.apply(reading("IDLE"));
+        panel.apply(Update::Problem(Problem::Unauthorized));
+        assert_eq!(text(&panel, 0)[0], "Password refused");
+    }
+
+    #[test]
+    fn the_end_of_a_print_is_reported_once() {
+        for (end, event) in [
+            ("FINISHED", "lid.bgcode finished"),
+            ("STOPPED", "lid.bgcode was stopped"),
+            ("ERROR", "lid.bgcode failed: the printer reports an error"),
+            ("IDLE", "lid.bgcode is no longer printing"),
+        ] {
+            let mut panel = Panel::new(INTERVAL);
+            // A print that ended before the panel started is old news.
+            assert_eq!(panel.apply(reading(end)), None);
+            assert_eq!(panel.apply(reading("PRINTING")), None);
+            assert_eq!(panel.apply(reading("ATTENTION")), None);
+            assert_eq!(panel.apply(Update::Problem(Problem::Unreachable)), None);
+            assert_eq!(panel.apply(reading(end)).as_deref(), Some(event));
+            assert_eq!(panel.apply(reading(end)), None);
+        }
+    }
+
+    #[test]
+    fn a_slow_login_points_to_the_keychain() {
+        let mut panel = Panel::new(INTERVAL);
+        panel.apply(Update::Login(Some(SystemTime::UNIX_EPOCH)));
+        assert_eq!(text(&panel, 2), ["Connecting to the printer"]);
+        assert_eq!(text(&panel, 3)[0], "Waiting for the keychain");
+        panel.apply(Update::Login(None));
+        assert_eq!(text(&panel, 3), ["Connecting to the printer"]);
+    }
+
+    #[test]
+    fn long_names_are_cut() {
+        assert_eq!(shorten("lid.bgcode", 10), "lid.bgcode");
+        assert_eq!(shorten("lid.bgcode", 5), "lid.…");
+        assert_eq!(shorten("lid", 0), "…");
+    }
+}

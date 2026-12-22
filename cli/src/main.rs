@@ -9,6 +9,7 @@ mod files;
 mod job;
 mod logging;
 mod login;
+mod mirador;
 mod monitor;
 mod settings;
 mod status;
@@ -51,6 +52,7 @@ async fn run(matches: &ArgMatches) -> Result<()> {
     match name {
         "login" => return login::login(args).await,
         "logout" => return login::logout(args).await,
+        "mirador" => return mirador::run(args).await,
         _ => {}
     }
 

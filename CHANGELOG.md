@@ -7,6 +7,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `prusalink mirador`: a read-only printer panel for the
+  [Mirador](https://github.com/jchultarsky/mirador) terminal dashboard. See
+  [Panel for Mirador](cli/README.md#panel-for-mirador) for how to set it up.
+
 ## [0.2.0] - 2026-12-21
 
 The library API is unchanged. This release adds the command-line tool.

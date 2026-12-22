@@ -66,6 +66,7 @@ has the steps for each model.
 | `prusalink status` | State, temperatures and the current job |
 | `prusalink info` | Name, serial number, nozzle and firmware |
 | `prusalink monitor` | Follow the print until it ends |
+| `prusalink mirador` | Printer panel for the [Mirador](#panel-for-mirador) dashboard |
 | `prusalink files [FOLDER]` | List files |
 | `prusalink upload FILE [--to FOLDER] [--print] [--overwrite]` | Upload G-code, optionally print it |
 | `prusalink print PATH` | Print a file that is on the printer |
@@ -85,6 +86,35 @@ prusalink monitor && say "The print is done"
 ```
 
 ![Files, a descriptive error and a log message](https://raw.githubusercontent.com/jchultarsky/prusalink-rs/main/docs/images/cli-files.svg)
+
+## Panel for Mirador
+
+[Mirador](https://github.com/jchultarsky/mirador) is a dashboard for the terminal.
+`prusalink mirador` adds a panel to it with the printer's state, the current file, progress,
+time left and temperatures. When a print ends, Mirador's Watch Log gets a line.
+
+![A printer panel in Mirador, next to a clock](https://raw.githubusercontent.com/jchultarsky/prusalink-rs/main/docs/images/cli-mirador.svg)
+
+Run `prusalink login` once, then add this to Mirador's config (`mirador --config-path` shows
+where it is):
+
+```toml
+[[plugins]]
+id = "printer"
+command = ["prusalink", "mirador"]
+```
+
+Restart Mirador and press `w` to switch the `printer` panel on. If the panel says it could not
+start the plugin, use the full path of `prusalink`, such as
+`"/Users/you/.cargo/bin/prusalink"`.
+
+The panel only reads from the printer; it can't pause or stop a print. It asks for news every
+10 seconds (`"--interval", "30"` changes that), and at most once a minute while the printer
+doesn't answer. It then says when the printer was last seen instead of showing old numbers.
+Mirador never sees the password.
+
+macOS may ask for access to the keychain the first time. The panel says so while it waits; the
+window can be hidden behind the terminal.
 
 ## Where your password is kept
 
