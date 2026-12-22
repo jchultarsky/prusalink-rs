@@ -64,7 +64,7 @@ with what worked.
 
 ```toml
 [dependencies]
-prusalink = "0.2"
+prusalink = "0.3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
