@@ -159,7 +159,6 @@ prusalink login                          # save the address and password once
 prusalink status
 prusalink upload benchy.bgcode --print
 prusalink monitor                        # follow the print until it ends
-prusalink mirador                        # printer panel for the Mirador dashboard
 ```
 
 <p align="center">
@@ -169,6 +168,19 @@ prusalink mirador                        # printer panel for the Mirador dashboa
 There are installers and prebuilt binaries for macOS (Apple silicon), Windows and Linux, and the password is
 kept in the system keychain. See **[the CLI guide](cli/README.md)** for installation and all
 commands. From a clone of this repository, `cargo run -- status` works too.
+
+### Printer panel for Mirador
+
+[Mirador](https://github.com/jchultarsky/mirador) is a dashboard for the terminal, with clocks,
+weather, tasks and more. `prusalink mirador` adds your printer to it: state, current file,
+progress, time left and temperatures. It only reads from the printer.
+
+<p align="center">
+  <img src="docs/images/cli-mirador.svg" alt="The Mirador dashboard with a printer panel showing a print at 50%, next to a clock" width="700">
+</p>
+
+It takes three lines in Mirador's config. See
+**[Panel for Mirador](cli/README.md#panel-for-mirador)** in the CLI guide.
 
 ## Examples
 

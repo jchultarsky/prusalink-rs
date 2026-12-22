@@ -93,6 +93,8 @@ prusalink monitor && say "The print is done"
 `prusalink mirador` adds a panel to it with the printer's state, the current file, progress,
 time left and temperatures. When a print ends, Mirador's Watch Log gets a line.
 
+![A printer panel in Mirador, next to a clock](https://raw.githubusercontent.com/jchultarsky/prusalink-rs/main/docs/images/cli-mirador.svg)
+
 Run `prusalink login` once, then add this to Mirador's config (`mirador --config-path` shows
 where it is):
 
