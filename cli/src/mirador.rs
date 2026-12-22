@@ -30,6 +30,9 @@ const MAX_RETRY: Duration = Duration::from_secs(60);
 /// printers drop out now and then, and one missed update shouldn't change the panel.
 const GRACE: Duration = Duration::from_secs(30);
 
+/// When a login lookup takes this long, the system is probably asking for permission.
+const KEYCHAIN_PROMPT: Duration = Duration::from_secs(3);
+
 // ----- protocol ---------------------------------------------------------------------------
 
 #[derive(Debug, Deserialize)]
@@ -212,6 +215,8 @@ pub(crate) async fn run(args: &ArgMatches) -> Result<()> {
 // ----- polling ----------------------------------------------------------------------------
 
 enum Update {
+    /// Looking up the login started, or ended (`None`).
+    Login(Option<SystemTime>),
     Reading(Box<Reading>),
     Problem(Problem),
 }
@@ -247,12 +252,16 @@ async fn poll(args: &ArgMatches, interval: Duration, updates: UnboundedSender<Up
     let mut job = None;
     let mut wait = interval;
     loop {
-        let client = match printer.take() {
-            Some(client) => client,
-            None => match connect(args).await {
+        let client = if let Some(client) = printer.take() {
+            client
+        } else {
+            let _ = updates.send(Update::Login(Some(SystemTime::now())));
+            let client = match connect(args).await {
                 Ok(client) => client,
                 Err(e) => return e,
-            },
+            };
+            let _ = updates.send(Update::Login(None));
+            client
         };
         let update = match read(&client, &mut job).await {
             Ok(reading) => {
@@ -320,6 +329,8 @@ struct Panel {
     /// How long a reading counts as current.
     fresh_for: Duration,
     reading: Option<Box<Reading>>,
+    /// When looking up the login started, while that goes on.
+    login: Option<SystemTime>,
     /// Why the latest attempt failed, if it did.
     problem: Option<Problem>,
     /// The print that was seen running, for reporting its end.
@@ -332,6 +343,7 @@ impl Panel {
             columns: 40,
             fresh_for: interval + GRACE,
             reading: None,
+            login: None,
             problem: None,
             running: None,
         }
@@ -340,6 +352,10 @@ impl Panel {
     /// Take in news from the printer. Returns what to write to the Watch Log, if a print ended.
     fn apply(&mut self, update: Update) -> Option<String> {
         let reading = match update {
+            Update::Login(since) => {
+                self.login = since;
+                return None;
+            }
             Update::Problem(problem) => {
                 self.problem = Some(problem);
                 return None;
@@ -368,6 +384,19 @@ impl Panel {
     }
 
     fn view(&self, now: SystemTime) -> View {
+        // Only the keychain takes this long, when the system asks the person first. Its
+        // window is easy to miss behind a full-screen terminal.
+        if let Some(since) = self.login
+            && now.duration_since(since).unwrap_or_default() >= KEYCHAIN_PROMPT
+        {
+            return View {
+                counter: None,
+                lines: vec![
+                    Line::of(WARNING, "Waiting for the keychain").bold(),
+                    Line::of(MUTED, "Look for a window that asks for access to it."),
+                ],
+            };
+        }
         let Some(reading) = &self.reading else {
             return View {
                 counter: None,
@@ -636,6 +665,16 @@ mod tests {
             assert_eq!(panel.apply(reading(end)).as_deref(), Some(event));
             assert_eq!(panel.apply(reading(end)), None);
         }
+    }
+
+    #[test]
+    fn a_slow_login_points_to_the_keychain() {
+        let mut panel = Panel::new(INTERVAL);
+        panel.apply(Update::Login(Some(SystemTime::UNIX_EPOCH)));
+        assert_eq!(text(&panel, 2), ["Connecting to the printer"]);
+        assert_eq!(text(&panel, 3)[0], "Waiting for the keychain");
+        panel.apply(Update::Login(None));
+        assert_eq!(text(&panel, 3), ["Connecting to the printer"]);
     }
 
     #[test]

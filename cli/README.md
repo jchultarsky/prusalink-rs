@@ -111,6 +111,9 @@ The panel only reads from the printer; it can't pause or stop a print. It asks f
 doesn't answer. It then says when the printer was last seen instead of showing old numbers.
 Mirador never sees the password.
 
+macOS may ask for access to the keychain the first time. The panel says so while it waits; the
+window can be hidden behind the terminal.
+
 ## Where your password is kept
 
 `prusalink login` puts the password in the system keychain:
