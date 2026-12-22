@@ -4,16 +4,15 @@ members = ["cli"]
 default-members = [".", "cli"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.88"
-homepage = "https://github.com/jchultarsky/prusalink-rs"
 repository = "https://github.com/jchultarsky/prusalink-rs"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 # Keep in step with `workspace.package.version`.
-prusalink = { path = ".", version = "0.2.0" }
+prusalink = { path = ".", version = "0.3.0" }
 
 [workspace.lints.rust]
 missing_docs = "warn"
@@ -33,7 +32,6 @@ edition.workspace = true
 rust-version.workspace = true
 description = "Async Rust client for Prusa 3D printers via the PrusaLink local HTTP API"
 documentation = "https://docs.rs/prusalink"
-homepage.workspace = true
 repository.workspace = true
 readme = "README.md"
 license.workspace = true

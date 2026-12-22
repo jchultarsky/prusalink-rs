@@ -67,6 +67,10 @@ cargo test --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
 ```
 
+None of them may print a warning, including Cargo's own about `Cargo.toml`. Newer toolchains
+warn about more, so run `rustup update stable` first. `CARGO_BUILD_WARNINGS=deny` turns every
+warning into an error, as in CI.
+
 Please also:
 
 - Add or update tests. New endpoints need a wiremock test in `tests/client.rs`, ideally
@@ -108,7 +112,8 @@ Both crates share one version.
 
 1. Create `release/X.Y.Z` from `develop`. In `Cargo.toml`, update `version` under
    `[workspace.package]` and the `prusalink` version under `[workspace.dependencies]`. Move the
-   `Unreleased` entries in `CHANGELOG.md` under the new version.
+   `Unreleased` entries in `CHANGELOG.md` under the new version and add its compare link. Update
+   the version in the README's install snippet and in `SECURITY.md`.
 2. Open a pull request from it to `main` and merge it with a merge commit.
 3. Tag that commit on `main`:
 
