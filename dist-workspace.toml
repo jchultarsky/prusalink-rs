@@ -22,6 +22,10 @@ publish-jobs = ["./publish-crates"]
 # Which actions to run on pull requests
 pr-run-mode = "plan"
 
+# Newer than dist's own default. Drop this once dist catches up.
+[dist.github-action-commits]
+"actions/checkout" = "v7"
+
 [dist.github-custom-job-permissions]
 publish-crates = { contents = "read" }
 
