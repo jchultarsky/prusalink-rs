@@ -36,14 +36,14 @@ keyring = "4.2"
 prusalink.workspace = true
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
-tokio = { version = "1", features = ["fs", "macros", "rt", "signal", "time"] }
+serde_json = "1"
+tokio = { version = "1", features = ["fs", "macros", "rt", "signal", "sync", "time"] }
 toml = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3.20", default-features = false, features = ["env-filter", "fmt", "std"] }
 
 [dev-dependencies]
 tempfile = "3"
-serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 wiremock = "0.6"
 

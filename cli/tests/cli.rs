@@ -4,7 +4,10 @@
 //! test has its own config file.
 
 use std::fs;
-use std::process::{Command, Output, Stdio};
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, Command, Output, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -443,4 +446,167 @@ async fn broken_files_do_not_leak_the_password() {
     let run = cli.run(&["pause"]).succeeds();
     assert!(run.err.contains(".env file has a line"), "{}", run.err);
     assert!(!run.err.contains("cret"), "{}", run.err);
+}
+
+// ----- mirador ----------------------------------------------------------------------------
+
+/// `prusalink mirador` with the test in Mirador's place.
+struct MiradorPanel {
+    child: Child,
+    stdin: ChildStdin,
+    messages: mpsc::Receiver<String>,
+}
+
+impl MiradorPanel {
+    fn start(cli: &Cli, args: &[&str]) -> Self {
+        let mut child = cli
+            .command()
+            .env("PRUSALINK_URL", cli.server.uri())
+            .args(["mirador", "--interval", "1"])
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let stdout = BufReader::new(child.stdout.take().unwrap());
+        let (tx, messages) = mpsc::channel();
+        std::thread::spawn(move || {
+            for line in stdout.lines() {
+                if tx.send(line.unwrap()).is_err() {
+                    break;
+                }
+            }
+        });
+        let stdin = child.stdin.take().unwrap();
+        let mut panel = Self {
+            child,
+            stdin,
+            messages,
+        };
+        panel.send(
+            &json!({"type": "hello", "protocol": 1, "host_version": "1.24.0",
+                           "plugin": "printer", "config": {}, "cwd": "/"}),
+        );
+        panel
+    }
+
+    fn send(&mut self, message: &Value) {
+        writeln!(self.stdin, "{message}").unwrap();
+    }
+
+    /// Wait for a message that contains all of `parts`.
+    #[track_caller]
+    fn expect(&self, parts: &[&str]) -> Value {
+        let mut seen = Vec::new();
+        while let Ok(line) = self.messages.recv_timeout(Duration::from_secs(20)) {
+            if parts.iter().all(|part| line.contains(part)) {
+                return serde_json::from_str(&line).unwrap();
+            }
+            seen.push(line);
+        }
+        panic!("no message with {parts:?} in:\n{}", seen.join("\n"));
+    }
+
+    fn finish(self) -> Run {
+        // Stdin stays open: the panel must not wait for it to close.
+        let Self {
+            child,
+            stdin: _stdin,
+            messages: _messages,
+        } = self;
+        let output = child.wait_with_output().unwrap();
+        Run {
+            code: output.status.code(),
+            out: String::new(),
+            err: String::from_utf8(output.stderr).unwrap(),
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mirador_panel_follows_a_print() {
+    let cli = Cli::new().await;
+    let status = |state: &str| {
+        json!({"printer": {"state": state, "temp_nozzle": 215.0, "temp_bed": 60.0},
+               "job": {"id": 7, "progress": 42.0, "time_remaining": 600}})
+    };
+    Mock::given(method("GET"))
+        .and(path("/api/v1/status"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(status("PRINTING")))
+        .up_to_n_times(2)
+        .mount(&cli.server)
+        .await;
+    cli.json("/api/v1/status", status("FINISHED")).await;
+    cli.json(
+        "/api/v1/job",
+        json!({"id": 7, "state": "PRINTING", "progress": 42.0, "time_printing": 400,
+               "file": {"name": "LID~1.BGC", "display_name": "lid\u{1b}.bgcode", "path": "/usb"}}),
+    )
+    .await;
+
+    let mut panel = MiradorPanel::start(&cli, &[]);
+    let ready = panel.expect(&["ready"]);
+    assert_eq!(ready["protocol"], 1);
+    panel.send(&json!({"type": "resize", "columns": 12, "rows": 6}));
+    panel.send(&json!({"type": "a_later_addition"}));
+    // Control characters would make Mirador close the panel.
+    let frame = panel.expect(&["Printing", "10m left", "lid .bgcode", "━━━━━"]);
+    assert_eq!(frame["counter"], "42%");
+    let watch = panel.expect(&["\"watch\""]);
+    assert_eq!(watch["text"], "lid .bgcode finished");
+    panel.expect(&["Finished"]);
+
+    panel.send(&json!({"type": "shutdown"}));
+    panel.finish().succeeds();
+    let requests = cli.server.received_requests().await.unwrap();
+    assert!(requests.iter().all(|r| r.method.as_str() == "GET"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mirador_panel_explains_a_printer_that_does_not_answer() {
+    let cli = Cli::new().await;
+    // Nothing listens on the discard port.
+    let panel = MiradorPanel::start(&cli, &["--url", "127.0.0.1:9"]);
+    panel.expect(&["Not reachable"]);
+    drop(panel.stdin);
+    let output = panel.child.wait_with_output().unwrap();
+    assert!(output.status.success());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mirador_panel_picks_up_a_new_login() {
+    let cli = Cli::new().await;
+    cli.printing("IDLE").await;
+    let config = cli.dir.path().join("config.toml");
+    let login = |password: &str| {
+        format!(
+            "url = \"{}\"\nuser = \"maker\"\npassword = \"{password}\"\n",
+            cli.server.uri()
+        )
+    };
+    fs::write(&config, login("old")).unwrap();
+    // One refusal, then the mock printer from above answers.
+    Mock::given(method("GET"))
+        .and(path("/api/v1/status"))
+        .respond_with(ResponseTemplate::new(401))
+        .up_to_n_times(1)
+        .with_priority(1)
+        .mount(&cli.server)
+        .await;
+    let mut panel = MiradorPanel::start(&cli, &[]);
+    panel.expect(&["Password refused", "prusalink login"]);
+    panel.expect(&["Idle"]);
+    panel.send(&json!({"type": "shutdown"}));
+    panel.finish().succeeds();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mirador_panel_needs_a_login() {
+    let cli = Cli::new().await;
+    let panel = MiradorPanel::start(&cli, &["--url", ""]);
+    panel.expect(&["ready"]);
+    panel
+        .finish()
+        .fails(&["No printer is set up yet", "prusalink login"]);
 }

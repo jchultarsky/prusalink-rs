@@ -159,6 +159,7 @@ prusalink login                          # save the address and password once
 prusalink status
 prusalink upload benchy.bgcode --print
 prusalink monitor                        # follow the print until it ends
+prusalink mirador                        # printer panel for the Mirador dashboard
 ```
 
 <p align="center">
