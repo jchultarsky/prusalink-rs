@@ -4,7 +4,7 @@
 
 **An async Rust client for Prusa 3D printers via the PrusaLink local API.**
 
-[![CI](https://github.com/jchultarsky/prusalink-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/jchultarsky/prusalink-rs/actions/workflows/ci.yml)
+[![CI](https://github.com/jchultarsky/prusalink-rs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jchultarsky/prusalink-rs/actions/workflows/ci.yml)
 [![Crates.io](https://img.shields.io/crates/v/prusalink.svg?logo=rust)](https://crates.io/crates/prusalink)
 [![Docs.rs](https://img.shields.io/docsrs/prusalink?logo=docs.rs)](https://docs.rs/prusalink)
 [![Downloads](https://img.shields.io/crates/d/prusalink.svg)](https://crates.io/crates/prusalink)
