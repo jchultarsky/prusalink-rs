@@ -4,6 +4,7 @@
 
 ## Checklist
 
+- [ ] Targets `develop` (only `release/*` and `hotfix/*` branches target `main`)
 - [ ] `cargo fmt --all` and `cargo clippy --all-targets --all-features -- -D warnings` pass
 - [ ] Tests added or updated (`cargo test --all-features`)
 - [ ] Public items are documented
