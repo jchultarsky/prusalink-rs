@@ -36,6 +36,26 @@ To run against a real printer, copy `.env.example` to `.env` and fill in
 `.env` is git-ignored. **Never commit real credentials**, and scrub serial numbers and
 passwords from fixtures and logs.
 
+## Branches
+
+We follow [GitFlow](https://nvie.com/posts/a-successful-git-branching-model/). Two branches
+are permanent and are never deleted:
+
+- `main` holds released code. Every release tag points at a commit on it.
+- `develop` collects finished work for the next release.
+
+Everything else is short-lived:
+
+| Branch | Starts from | Merges into |
+|---|---|---|
+| `feature/*`, `fix/*`, `docs/*` | `develop` | `develop` |
+| `release/X.Y.Z` | `develop` | `main`, then `main` back into `develop` |
+| `hotfix/X.Y.Z` | `main` | `main`, then `main` back into `develop` |
+
+GitHub suggests `main` as the base of a new pull request, so change it to `develop`. Squash or
+merge pull requests into `develop` as you like, but always use a **merge commit** for releases,
+hotfixes and merging `main` back. Squashing those makes the two branches drift apart.
+
 ## Before you open a pull request
 
 CI runs these on Linux, macOS and Windows. Running them locally saves a round trip:
@@ -86,13 +106,26 @@ Both crates share one version.
 
 ## Releasing (maintainers)
 
-1. In `Cargo.toml`, update `version` under `[workspace.package]` and the `prusalink` version
-   under `[workspace.dependencies]`. Move the `Unreleased` entries in `CHANGELOG.md` under the
-   new version.
-2. Merge that to `main`, then tag it: `git tag v0.2.0 && git push origin v0.2.0`.
-3. The `Release` workflow checks that the tag matches both crates, runs the tests, builds the
+1. Create `release/X.Y.Z` from `develop`. In `Cargo.toml`, update `version` under
+   `[workspace.package]` and the `prusalink` version under `[workspace.dependencies]`. Move the
+   `Unreleased` entries in `CHANGELOG.md` under the new version.
+2. Open a pull request from it to `main` and merge it with a merge commit.
+3. Tag that commit on `main`:
+
+   ```sh
+   git fetch origin
+   git tag vX.Y.Z origin/main
+   git push origin vX.Y.Z
+   ```
+
+   The `Release` workflow checks that the tag matches both crates, runs the tests, builds the
    CLI binaries and installers, creates the GitHub release, and publishes the library and the
    CLI to crates.io.
+4. Open a pull request from `main` to `develop` and merge it with a merge commit. Then delete the
+   release branch.
+
+For an urgent fix to a released version, do the same with a `hotfix/X.Y.Z` branch that starts
+from `main`.
 
 Publishing needs the `CARGO_REGISTRY_TOKEN` secret in the `crates-io` environment. The token
 must cover both crates, and publishing `prusalink-cli` for the first time needs the
