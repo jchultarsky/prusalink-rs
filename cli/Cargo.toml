@@ -4,7 +4,6 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 description = "Command-line tool for Prusa 3D printers: status, live progress, uploads and job control over PrusaLink"
-homepage.workspace = true
 repository.workspace = true
 readme = "README.md"
 license.workspace = true
