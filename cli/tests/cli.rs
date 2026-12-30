@@ -3,6 +3,7 @@
 //! These tests never touch the system keychain: `login` runs with `--no-keychain`, and each
 //! test has its own config file.
 
+use std::fmt::Write as _;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Output, Stdio};
@@ -93,11 +94,13 @@ impl Cli {
             "PRUSALINK_API_KEY",
             "RUST_LOG",
             "CLICOLOR_FORCE",
+            "COLORTERM",
         ] {
             command.env_remove(name);
         }
         command
             .env("PRUSALINK_CONFIG", self.dir.path().join("config.toml"))
+            .env("PRUSALINK_CACHE", self.dir.path().join("cache"))
             .current_dir(self.dir.path())
             .stdin(Stdio::null());
         command
@@ -561,6 +564,59 @@ async fn mirador_panel_follows_a_print() {
     panel.finish().succeeds();
     let requests = cli.server.received_requests().await.unwrap();
     assert!(requests.iter().all(|r| r.method.as_str() == "GET"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn mirador_panel_draws_the_model_and_remembers_it() {
+    let cli = Cli::new().await;
+    // A solid block of 10 x 10 x 10 mm.
+    let mut code = String::from("M83\n");
+    for layer in 1..=20 {
+        writeln!(code, "G1 Z{}", f64::from(layer) / 2.0).unwrap();
+        for line in 0..25 {
+            let y = f64::from(line) * 0.4;
+            writeln!(code, "G1 X0 Y{y}\nG1 X10 Y{y} E1").unwrap();
+        }
+    }
+    // The panel must load the file once, no matter how often it starts.
+    Mock::given(method("GET"))
+        .and(path("/usb/BLOCK~1.GCO"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(code))
+        .expect(1)
+        .mount(&cli.server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/v1/status"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(
+            json!({"printer": {"state": "PRINTING"}, "job": {"id": 7, "progress": 50.0}}),
+        ))
+        .up_to_n_times(2)
+        .mount(&cli.server)
+        .await;
+    cli.json("/api/v1/status", json!({"printer": {"state": "IDLE"}}))
+        .await;
+    cli.json(
+        "/api/v1/job",
+        json!({"id": 7, "state": "PRINTING", "progress": 50.0, "time_printing": 400,
+               "file": {"name": "BLOCK~1.GCO", "display_name": "block.gcode", "path": "/usb",
+                        "refs": {"download": "/usb/BLOCK~1.GCO"}}}),
+    )
+    .await;
+
+    let size = json!({"type": "resize", "columns": 96, "rows": 13});
+    let mut panel = MiradorPanel::start(&cli, &[]);
+    panel.send(&size);
+    // Without COLORTERM, the picture's colors come from the terminal's 256.
+    panel.expect(&["Printing", "block", "ansi:"]);
+    panel.expect(&["Idle", "Last print ended today at", "ansi:"]);
+    panel.send(&json!({"type": "shutdown"}));
+    panel.finish().succeeds();
+
+    let mut panel = MiradorPanel::start(&cli, &[]);
+    panel.send(&size);
+    panel.expect(&["Idle", "Last print ended today at", "ansi:"]);
+    panel.send(&json!({"type": "shutdown"}));
+    panel.finish().succeeds();
 }
 
 #[tokio::test(flavor = "multi_thread")]

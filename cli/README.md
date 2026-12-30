@@ -105,7 +105,11 @@ prusalink monitor && say "The print is done"
 `prusalink mirador` adds a panel to it with the printer's state, the current file, progress,
 time left and temperatures. When a print ends, Mirador's Watch Log gets a line.
 
-![A printer panel in Mirador, next to a clock](https://raw.githubusercontent.com/jchultarsky/prusalink-rs/main/docs/images/cli-mirador.svg)
+With enough room, the panel also draws the model. The part that is printed has the color of the
+filament, the rest is a shadow, and the layer being printed glows. After the print, the model
+stays until the next one.
+
+![A printer panel in Mirador, with a model that is 40% printed](https://raw.githubusercontent.com/jchultarsky/prusalink-rs/main/docs/images/cli-mirador.svg)
 
 Run `prusalink login` once, then add this to Mirador's config (`mirador --config-path` shows
 where it is):
@@ -119,6 +123,17 @@ command = ["prusalink", "mirador"]
 Restart Mirador and press `w` to switch the `printer` panel on. If the panel says it could not
 start the plugin, use the full path of `prusalink`, such as
 `"/Users/you/.cargo/bin/prusalink"`.
+
+| Size of the panel | What it shows |
+|---|---|
+| 60 × 9 characters or more | The model next to large digits for the time left. From 13 rows on, also graphs of the last hour's temperatures |
+| 30 × 12 or more | The model above the text |
+| Smaller | Four lines of text |
+
+To draw the model, the panel loads the print file from the printer once per print. A MINI sends
+about 100 KB per second, so a long print can take a minute or two to appear. Until then, a
+drawing of the printer takes its place on a MINI. Files over 100 MB are not loaded. The last print is
+kept in the `prusalink` folder of your cache folder (`PRUSALINK_CACHE` sets another folder).
 
 The panel only reads from the printer; it can't pause or stop a print. It asks for news every
 10 seconds (`"--interval", "30"` changes that), and at most once a minute while the printer
