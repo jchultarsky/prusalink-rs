@@ -7,6 +7,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- `prusalink mirador` uses the space it gets: large numbers, the time a print will be done,
+  charts of the nozzle and bed temperature, and a picture of the part that fills up with color
+  during the print. The last print stays visible afterwards. Small panels look as before.
+
 ## [0.3.0] - 2026-12-21
 
 The library API is unchanged. This release adds a printer panel for

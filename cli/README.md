@@ -105,7 +105,7 @@ prusalink monitor && say "The print is done"
 `prusalink mirador` adds a panel to it with the printer's state, the current file, progress,
 time left and temperatures. When a print ends, Mirador's Watch Log gets a line.
 
-![A printer panel in Mirador, next to a clock](https://raw.githubusercontent.com/jchultarsky/prusalink-rs/main/docs/images/cli-mirador.svg)
+![A printer panel in Mirador: the part filling up with color, 64% in large digits, and charts of the nozzle and bed temperature](https://raw.githubusercontent.com/jchultarsky/prusalink-rs/main/docs/images/cli-mirador.svg)
 
 Run `prusalink login` once, then add this to Mirador's config (`mirador --config-path` shows
 where it is):
@@ -119,6 +119,16 @@ command = ["prusalink", "mirador"]
 Restart Mirador and press `w` to switch the `printer` panel on. If the panel says it could not
 start the plugin, use the full path of `prusalink`, such as
 `"/Users/you/.cargo/bin/prusalink"`.
+
+The panel uses the space it gets. A small one shows a few lines of text. A larger one has big
+numbers and charts of the nozzle and bed temperature, and if there is still room, a picture of
+the part that fills up with color during the print. The fill follows the progress in percent,
+not the exact height. The last print stays on the panel until the next one starts or Mirador
+is restarted.
+
+The picture is the preview that the slicer saved in the G-code file. Without one, or if the part
+is gray or black and can't be told from the print bed behind it, the panel does without the
+picture.
 
 The panel only reads from the printer; it can't pause or stop a print. It asks for news every
 10 seconds (`"--interval", "30"` changes that), and at most once a minute while the printer

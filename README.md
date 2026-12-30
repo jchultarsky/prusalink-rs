@@ -176,7 +176,7 @@ weather, tasks and more. `prusalink mirador` adds your printer to it: state, cur
 progress, time left and temperatures. It only reads from the printer.
 
 <p align="center">
-  <img src="docs/images/cli-mirador.svg" alt="The Mirador dashboard with a printer panel showing a print at 50%, next to a clock" width="700">
+  <img src="docs/images/cli-mirador.svg" alt="A printer panel in the Mirador dashboard: the part filling up with color, 64% in large digits, and charts of the nozzle and bed temperature" width="700">
 </p>
 
 It takes three lines in Mirador's config. See
