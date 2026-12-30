@@ -7,6 +7,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `prusalink mirador` draws the model as it grows when the panel has room for it, with large
+  digits for the time left and graphs of the temperatures. When the printer is idle, it shows the
+  last print. Small panels stay as they were.
+
 ## [0.3.0] - 2026-12-21
 
 The library API is unchanged. This release adds a printer panel for
