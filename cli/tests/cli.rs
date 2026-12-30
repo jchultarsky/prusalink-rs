@@ -564,6 +564,49 @@ async fn mirador_panel_follows_a_print() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn mirador_panel_draws_the_part_when_there_is_room() {
+    let cli = Cli::new().await;
+    cli.json(
+        "/api/v1/status",
+        json!({"printer": {"state": "PRINTING", "temp_nozzle": 215.0, "temp_bed": 60.0},
+               "job": {"id": 7, "progress": 50.0, "time_remaining": 600}}),
+    )
+    .await;
+    cli.json(
+        "/api/v1/job",
+        json!({"id": 7, "state": "PRINTING", "progress": 50.0, "time_printing": 400,
+               "file": {"name": "LID~1.BGC", "path": "/usb",
+                        "refs": {"thumbnail": "/thumb/l/usb/LID~1.BGC"}}}),
+    )
+    .await;
+    let mut png = Vec::new();
+    let mut encoder = png::Encoder::new(&mut png, 20, 20);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder.write_header().unwrap();
+    writer
+        .write_image_data(&[240, 120, 50].repeat(400))
+        .unwrap();
+    writer.finish().unwrap();
+    Mock::given(method("GET"))
+        .and(path("/thumb/l/usb/LID~1.BGC"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(png))
+        .expect(1)
+        .mount(&cli.server)
+        .await;
+
+    let mut panel = MiradorPanel::start(&cli, &[]);
+    panel.send(&json!({"type": "resize", "columns": 118, "rows": 8}));
+    panel.expect(&["NOZZLE", "215", "10m left", "#f07832"]);
+    // Without room for everything, the numbers stay.
+    panel.send(&json!({"type": "resize", "columns": 60, "rows": 8}));
+    let frame = panel.expect(&["NOZZLE", "215", "10m left"]);
+    assert!(!frame.to_string().contains('#'), "{frame}");
+    panel.send(&json!({"type": "shutdown"}));
+    panel.finish().succeeds();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn mirador_panel_explains_a_printer_that_does_not_answer() {
     let cli = Cli::new().await;
     // Nothing listens on the discard port.

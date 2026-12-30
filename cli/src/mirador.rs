@@ -4,16 +4,23 @@
 //! Mirador starts this command and exchanges JSON lines with it, as described in its
 //! `docs/plugin-protocol.md` (version 1). The panel only reads from the printer.
 
+mod canvas;
+mod look;
+mod picture;
+
 use std::fmt::Write as _;
 use std::io::{self, BufRead, IsTerminal};
 use std::time::{Duration, SystemTime};
 
 use clap::ArgMatches;
-use prusalink::models::PrinterStatus;
+use prusalink::models::FileMetadata;
 use prusalink::{Error, PrinterState, PrusaLink, Status};
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
+use self::canvas::{ACCENT, ERROR, Line, MUTED, SUCCESS, TEXT, View, WARNING};
+use self::look::{History, Scene};
+use self::picture::Picture;
 use crate::error::{CliError, Result};
 use crate::settings;
 use crate::ui::{self, clean};
@@ -43,6 +50,8 @@ enum FromMirador {
     },
     Resize {
         columns: u16,
+        #[serde(default)]
+        rows: u16,
     },
     Tick,
     Shutdown,
@@ -68,57 +77,6 @@ enum ToMirador<'a> {
         text: &'a str,
     },
 }
-
-/// What the panel shows.
-#[derive(Debug, Default, Clone, PartialEq, Serialize)]
-struct View {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    counter: Option<String>,
-    lines: Vec<Line>,
-}
-
-#[derive(Debug, Default, Clone, PartialEq, Serialize)]
-struct Line {
-    spans: Vec<Span>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-struct Span {
-    text: String,
-    fg: &'static str,
-    bold: bool,
-}
-
-impl Line {
-    fn of(fg: &'static str, text: impl Into<String>) -> Self {
-        Self::default().and(fg, text)
-    }
-
-    fn and(mut self, fg: &'static str, text: impl Into<String>) -> Self {
-        self.spans.push(Span {
-            text: text.into(),
-            fg,
-            bold: false,
-        });
-        self
-    }
-
-    fn bold(mut self) -> Self {
-        for span in &mut self.spans {
-            span.bold = true;
-        }
-        self
-    }
-}
-
-const TEXT: &str = "theme:text";
-const MUTED: &str = "theme:muted";
-const LABEL: &str = "theme:label";
-const ACCENT: &str = "theme:accent";
-const SUCCESS: &str = "theme:success";
-const WARNING: &str = "theme:warning";
-const ERROR: &str = "theme:error";
-const TRACK: &str = "theme:track";
 
 fn send(message: &ToMirador<'_>) -> Result<()> {
     let line = serde_json::to_string(message).expect("messages are plain data");
@@ -199,7 +157,10 @@ pub(crate) async fn run(args: &ArgMatches) -> Result<()> {
         tokio::select! {
             message = host.recv() => match message {
                 None | Some(FromMirador::Shutdown) => return Ok(()),
-                Some(FromMirador::Resize { columns }) => panel.columns = columns.into(),
+                Some(FromMirador::Resize { columns, rows }) => {
+                    panel.columns = columns.into();
+                    panel.rows = rows.into();
+                }
                 Some(_) => {}
             },
             Some(update) = updates.recv() => {
@@ -218,6 +179,8 @@ enum Update {
     /// Looking up the login started, or ended (`None`).
     Login(Option<SystemTime>),
     Reading(Box<Reading>),
+    /// Preview of the part in the reading before.
+    Picture(Picture),
     Problem(Problem),
 }
 
@@ -225,6 +188,8 @@ struct Reading {
     status: Status,
     /// Name of the file being printed.
     file: Option<String>,
+    /// Filament it takes, such as `38 g PLA`.
+    material: Option<String>,
     at: SystemTime,
 }
 
@@ -282,6 +247,12 @@ async fn poll(args: &ArgMatches, interval: Duration, updates: UnboundedSender<Up
         };
         // Fails only when the panel is closing.
         let _ = updates.send(update);
+        if let Some(client) = &printer
+            && let Some(known) = &mut job
+            && let Some(picture) = known.picture(client).await
+        {
+            let _ = updates.send(Update::Picture(picture));
+        }
         tokio::time::sleep(wait).await;
     }
 }
@@ -290,22 +261,63 @@ async fn connect(args: &ArgMatches) -> Result<PrusaLink> {
     crate::connect(args, settings::resolve(args).await?)
 }
 
-/// The job whose name was looked up last.
+/// The job whose file was looked up last.
 struct KnownJob {
     id: Option<u64>,
     file: Option<String>,
+    material: Option<String>,
+    /// Link to the preview picture, until it was read.
+    thumbnail: Option<String>,
+}
+
+impl KnownJob {
+    /// The preview picture, once. The panel does without if there is none.
+    async fn picture(&mut self, printer: &PrusaLink) -> Option<Picture> {
+        let link = self.thumbnail.take()?;
+        match printer.download_ref(&link).await {
+            Ok(png) => {
+                let picture = Picture::decode(&png);
+                if picture.is_none() {
+                    tracing::debug!("Can't use the preview picture");
+                }
+                picture
+            }
+            Err(e) => {
+                tracing::debug!(error = %e, "Can't read the preview picture");
+                if matches!(e, Error::Transport(_)) {
+                    // Try again after the next reading.
+                    self.thumbnail = Some(link);
+                }
+                None
+            }
+        }
+    }
+}
+
+fn material(meta: &FileMetadata) -> Option<String> {
+    let kind = meta.filament_type.as_deref().map(clean);
+    match (meta.filament_used_g.filter(|grams| *grams > 0.0), kind) {
+        (Some(grams), Some(kind)) => Some(format!("{grams:.0} g {kind}")),
+        (Some(grams), None) => Some(format!("{grams:.0} g")),
+        (None, kind) => kind,
+    }
 }
 
 async fn read(printer: &PrusaLink, known: &mut Option<KnownJob>) -> prusalink::Result<Reading> {
     let status = printer.status().await?;
     match &status.job {
         None => *known = None,
-        // The status doesn't include the file name, so ask for it once per job.
+        // The status doesn't include the file, so ask for it once per job.
         Some(job) if known.as_ref().is_none_or(|known| known.id != job.id) => {
             *known = match printer.job().await {
-                Ok(current) => current.map(|current| KnownJob {
-                    id: job.id,
-                    file: current.display_name().map(clean),
+                Ok(current) => current.map(|current| {
+                    let file = current.file.as_ref();
+                    KnownJob {
+                        id: job.id,
+                        file: current.display_name().map(clean),
+                        material: file.and_then(|f| material(f.meta.as_ref()?)),
+                        thumbnail: file.and_then(|f| f.refs.as_ref()?.thumbnail.clone()),
+                    }
                 }),
                 Err(e) => {
                     tracing::debug!(error = %e, "Can't read the job's name");
@@ -318,14 +330,31 @@ async fn read(printer: &PrusaLink, known: &mut Option<KnownJob>) -> prusalink::R
     Ok(Reading {
         status,
         file: known.as_ref().and_then(|known| known.file.clone()),
+        material: known.as_ref().and_then(|known| known.material.clone()),
         at: SystemTime::now(),
     })
 }
 
 // ----- the panel --------------------------------------------------------------------------
 
+/// The latest print, which stays on the panel until the next one.
+struct Print {
+    id: Option<u64>,
+    file: Option<String>,
+    material: Option<String>,
+    picture: Option<Picture>,
+    /// In percent.
+    progress: Option<f64>,
+    /// Printing time so far, in seconds.
+    spent: Option<u64>,
+    /// How it ended, and when if that was seen.
+    outcome: Option<PrinterState>,
+    ended: Option<SystemTime>,
+}
+
 struct Panel {
     columns: usize,
+    rows: usize,
     /// How long a reading counts as current.
     fresh_for: Duration,
     reading: Option<Box<Reading>>,
@@ -335,17 +364,23 @@ struct Panel {
     problem: Option<Problem>,
     /// The print that was seen running, for reporting its end.
     running: Option<String>,
+    print: Option<Print>,
+    history: History,
 }
 
 impl Panel {
     fn new(interval: Duration) -> Self {
+        let fresh_for = interval + GRACE;
         Self {
             columns: 40,
-            fresh_for: interval + GRACE,
+            rows: 0,
+            fresh_for,
             reading: None,
             login: None,
             problem: None,
             running: None,
+            print: None,
+            history: History::new(fresh_for),
         }
     }
 
@@ -360,9 +395,17 @@ impl Panel {
                 self.problem = Some(problem);
                 return None;
             }
+            Update::Picture(picture) => {
+                if let Some(print) = &mut self.print {
+                    print.picture = Some(picture);
+                }
+                return None;
+            }
             Update::Reading(reading) => reading,
         };
         self.problem = None;
+        self.history.add(&reading.status.printer, reading.at);
+        self.remember_print(&reading);
         let state = reading.status.printer.state;
         let file = reading.file.clone();
         self.reading = Some(reading);
@@ -381,6 +424,40 @@ impl Panel {
             _ => return None,
         };
         self.running.take().map(|name| format!("{name} {ending}"))
+    }
+
+    /// Call before `running` changes.
+    fn remember_print(&mut self, reading: &Reading) {
+        let state = reading.status.printer.state;
+        if let Some(job) = &reading.status.job {
+            if self.print.as_ref().is_none_or(|print| print.id != job.id) {
+                self.print = Some(Print {
+                    id: job.id,
+                    file: None,
+                    material: None,
+                    picture: None,
+                    progress: None,
+                    spent: None,
+                    outcome: None,
+                    ended: None,
+                });
+            }
+            let print = self.print.as_mut().expect("set above");
+            print.file = reading.file.clone().or(print.file.take());
+            print.material = reading.material.clone().or(print.material.take());
+            print.progress = progress(&reading.status).or(print.progress);
+            print.spent = job.time_printing.or(print.spent);
+        }
+        if let Some(print) = &mut self.print
+            && has_ended(state)
+        {
+            if self.running.is_some() {
+                print.ended = Some(reading.at);
+            }
+            if !matches!(state, PrinterState::Idle | PrinterState::Ready) {
+                print.outcome = Some(state);
+            }
+        }
     }
 
     fn view(&self, now: SystemTime) -> View {
@@ -409,7 +486,7 @@ impl Panel {
         // The wall clock, because `Instant` stands still while a Mac sleeps.
         let age = now.duration_since(reading.at).unwrap_or_default();
         if age <= self.fresh_for && self.problem != Some(Problem::Unauthorized) {
-            return self.current(reading);
+            return self.current(reading, now);
         }
 
         // Don't let old numbers pass for current ones.
@@ -433,33 +510,74 @@ impl Panel {
         }
     }
 
-    fn current(&self, reading: &Reading) -> View {
+    fn current(&self, reading: &Reading, now: SystemTime) -> View {
         let printer = &reading.status.printer;
-        let mut view = View {
-            counter: None,
-            lines: vec![
-                Line::of(state_color(printer.state), format!("● {}", printer.state)).bold(),
-            ],
+        let color = state_color(printer.state);
+        let mut scene = Scene {
+            state: Line::of(color, format!("● {}", printer.state)).bold(),
+            number: None,
+            notes: Vec::new(),
+            file: None,
+            progress: None,
+            picture: None,
+            printer,
+            history: &self.history,
+            now,
         };
-        if let Some(job) = &reading.status.job {
-            let running = !has_ended(printer.state);
-            if running && let Some(left) = job.time_remaining.filter(|left| *left > 0) {
-                view.lines[0].spans.push(Span {
-                    text: format!("  {} left", minutes(left)),
-                    fg: TEXT,
-                    bold: false,
-                });
+        let Some(print) = &self.print else {
+            return View {
+                counter: None,
+                lines: look::draw(&scene, self.columns, self.rows),
+            };
+        };
+        scene.file = print.file.as_deref();
+        let percent = print.progress.unwrap_or_default();
+        let mut counter = None;
+        if let Some(job) = &reading.status.job
+            && !has_ended(printer.state)
+        {
+            if let Some(left) = job.time_remaining.filter(|left| *left > 0) {
+                scene
+                    .notes
+                    .push(Line::of(TEXT, format!("{} left", minutes(left))));
+                if printer.state == PrinterState::Printing {
+                    let end = clock(reading.at + Duration::from_secs(left));
+                    scene.notes.extend(end.map(|end| Line::of(MUTED, end)));
+                }
             }
-            if let Some(file) = &reading.file {
-                view.lines.push(Line::of(TEXT, shorten(file, self.columns)));
+            if let Some(progress) = progress(&reading.status) {
+                counter = Some(format!("{progress:.0}%"));
+                scene.number = Some((format!("{progress:.0}%"), color.into()));
+                scene.progress = Some(progress);
             }
-            if running && let Some(progress) = progress(&reading.status) {
-                view.counter = Some(format!("{progress:.0}%"));
-                view.lines.push(bar(progress, self.columns));
+            scene.picture = print.picture.as_ref().map(|picture| (picture, percent));
+        } else {
+            if let Some(ended) = print.ended {
+                let ended = ago(now.duration_since(ended).unwrap_or_default());
+                scene.state = scene.state.and(MUTED, format!("  {ended}"));
             }
+            let cut_short = matches!(
+                print.outcome,
+                Some(PrinterState::Stopped | PrinterState::Error)
+            );
+            let note = if cut_short {
+                scene.number = Some((format!("{percent:.0}%"), color.into()));
+                "printed"
+            } else {
+                let spent = print.spent.filter(|spent| *spent > 0);
+                scene.number = spent.map(|spent| (duration(spent), color.into()));
+                "print time"
+            };
+            scene.notes.push(Line::of(MUTED, note));
+            let percent = if cut_short { percent } else { 100.0 };
+            scene.picture = print.picture.as_ref().map(|picture| (picture, percent));
         }
-        view.lines.push(temperatures(printer));
-        view
+        let material = print.material.as_deref();
+        scene.notes.extend(material.map(|m| Line::of(MUTED, m)));
+        View {
+            counter,
+            lines: look::draw(&scene, self.columns, self.rows),
+        }
     }
 }
 
@@ -504,31 +622,6 @@ fn progress(status: &Status) -> Option<f64> {
     Some(progress.clamp(0.0, 100.0).floor())
 }
 
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss
-)]
-fn bar(percent: f64, width: usize) -> Line {
-    let filled = (percent / 100.0 * width as f64).round() as usize;
-    Line::of(ACCENT, "━".repeat(filled)).and(TRACK, "─".repeat(width.saturating_sub(filled)))
-}
-
-fn temperatures(printer: &PrinterStatus) -> Line {
-    let one = |current: Option<f64>, target: Option<f64>| match (current, target) {
-        (None, _) => "–".to_owned(),
-        // Show the target only while it is still some way off.
-        (Some(current), Some(target)) if target > 0.0 && (target - current).abs() >= 3.0 => {
-            format!("{current:.0} → {target:.0} °C")
-        }
-        (Some(current), _) => format!("{current:.0} °C"),
-    };
-    Line::of(LABEL, "Nozzle ")
-        .and(TEXT, one(printer.temp_nozzle, printer.target_nozzle))
-        .and(LABEL, "  Bed ")
-        .and(TEXT, one(printer.temp_bed, printer.target_bed))
-}
-
 /// A duration in whole minutes, so that the panel doesn't change all the time.
 fn minutes(secs: u64) -> String {
     match (secs / 3600, secs % 3600 / 60) {
@@ -538,21 +631,25 @@ fn minutes(secs: u64) -> String {
     }
 }
 
+/// A duration for the big digits.
+fn duration(secs: u64) -> String {
+    match (secs / 3600, secs % 3600 / 60) {
+        (0, m) => format!("{}m", m.max(1)),
+        (h, m) => format!("{h}h{m:02}m"),
+    }
+}
+
+/// When a print will be done, in local time.
+fn clock(at: SystemTime) -> Option<String> {
+    let at = jiff::ZonedDateTime::try_from(at).ok()?;
+    Some(at.strftime("done at %H:%M").to_string())
+}
+
 fn ago(age: Duration) -> String {
     match age.as_secs() {
         secs @ 0..86_400 => format!("{} ago", minutes(secs)),
         secs => format!("{}d ago", secs / 86_400),
     }
-}
-
-/// Cut a name to `width` characters. Mirador takes care of characters that are wider.
-fn shorten(name: &str, width: usize) -> String {
-    if name.chars().count() <= width {
-        return name.to_owned();
-    }
-    let mut short: String = name.chars().take(width.saturating_sub(1)).collect();
-    short.push('…');
-    short
 }
 
 #[cfg(test)]
@@ -571,6 +668,7 @@ mod tests {
         Update::Reading(Box::new(Reading {
             status: serde_json::from_value(status).unwrap(),
             file: Some("lid.bgcode".into()),
+            material: Some("38 g PLA".into()),
             at: SystemTime::UNIX_EPOCH,
         }))
     }
@@ -677,10 +775,146 @@ mod tests {
         assert_eq!(text(&panel, 3), ["Connecting to the printer"]);
     }
 
-    #[test]
-    fn long_names_are_cut() {
-        assert_eq!(shorten("lid.bgcode", 10), "lid.bgcode");
-        assert_eq!(shorten("lid.bgcode", 5), "lid.…");
-        assert_eq!(shorten("lid", 0), "…");
+    /// A panel that has followed a whole print, or most of one.
+    fn after(state: &str, picture: bool) -> (Panel, SystemTime) {
+        let mut panel = Panel::new(INTERVAL);
+        let start = SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000);
+        let mut now = start;
+        let steps = 120_u32;
+        for step in 0..=steps {
+            now = start + step * Duration::from_secs(30);
+            let done = step == steps && state != "PRINTING";
+            let printing = f64::from(step.min(20)) / 20.0;
+            let status = json!({
+                "printer": {"state": if done { state } else { "PRINTING" },
+                            "temp_nozzle": 20.0 + 195.0 * printing, "target_nozzle": 215.0,
+                            "temp_bed": 20.0 + 40.0 * printing, "target_bed": 60.0},
+                "job": {"id": 7, "progress": 64.0, "time_remaining": 3725,
+                        "time_printing": 10_300}
+            });
+            panel.apply(Update::Reading(Box::new(Reading {
+                status: serde_json::from_value(status).unwrap(),
+                file: Some("buddy-camera-riser-v3.bgcode".into()),
+                material: Some("38 g PLA".into()),
+                at: now,
+            })));
+            if step == 0 && picture {
+                let picture = Picture::decode(&picture::tests::png(8, 10)).unwrap();
+                panel.apply(Update::Picture(picture));
+            }
+        }
+        (panel, now)
     }
+
+    fn drawn(panel: &mut Panel, columns: usize, rows: usize, now: SystemTime) -> String {
+        (panel.columns, panel.rows) = (columns, rows);
+        let view = panel.view(now);
+        assert!(
+            view.lines.len() <= rows.max(4),
+            "{columns}x{rows}: too high"
+        );
+        let mut text = String::new();
+        for line in &view.lines {
+            // Mirador would wrap a longer line, and tear the drawing apart.
+            let drawing = rows >= 6 && columns >= 30;
+            assert!(
+                !drawing || line.width() <= columns,
+                "{columns}x{rows}: too wide"
+            );
+            for span in &line.spans {
+                text.push_str(&span.text);
+            }
+            text.push('\n');
+        }
+        text
+    }
+
+    #[test]
+    fn every_size_shows_the_facts() {
+        for state in ["PRINTING", "FINISHED", "STOPPED", "IDLE"] {
+            let (mut panel, now) = after(state, true);
+            for columns in (1..135).step_by(3) {
+                for rows in 1..32 {
+                    let text = drawn(&mut panel, columns, rows, now).to_lowercase();
+                    let size = format!("{columns}x{rows}:\n{text}");
+                    assert!(text.contains(&state.to_lowercase()), "{size}");
+                    assert!(text.contains("215"), "{size}");
+                    assert!(text.contains("60"), "{size}");
+                    if columns >= 30 {
+                        assert!(text.contains("buddy-camera-riser-v3"), "{size}");
+                    }
+                    if columns >= 30 && state == "PRINTING" {
+                        assert!(text.contains("1h 02m left"), "{size}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_picture_gives_way_to_the_temperatures() {
+        let (mut with, now) = after("PRINTING", true);
+        let (mut without, _) = after("PRINTING", false);
+        // Wide and tall panels have room for it.
+        for (columns, rows) in [(118, 8), (44, 27)] {
+            let picture = drawn(&mut with, columns, rows, now);
+            assert_ne!(picture, drawn(&mut without, columns, rows, now));
+            assert!(picture.contains("NOZZLE 215°C"), "{picture}");
+        }
+        for (columns, rows) in [(60, 9), (44, 14)] {
+            let charts = drawn(&mut with, columns, rows, now);
+            assert_eq!(charts, drawn(&mut without, columns, rows, now));
+            assert!(charts.contains("NOZZLE 215°C"), "{charts}");
+        }
+    }
+
+    #[test]
+    fn the_last_print_stays_until_the_next_one() {
+        let (mut panel, end) = after("FINISHED", true);
+        let mut reading = |state: &str, job: Option<u64>, minutes: u64| {
+            let at = end + Duration::from_secs(minutes * 60);
+            let status = json!({"printer": {"state": state, "temp_nozzle": 30.0},
+                                "job": job.map(|id| json!({"id": id, "progress": 1.0}))});
+            panel.apply(Update::Reading(Box::new(Reading {
+                status: serde_json::from_value(status).unwrap(),
+                file: job.map(|_| "lid.bgcode".into()),
+                material: None,
+                at,
+            })));
+            drawn(&mut panel, 118, 8, at)
+        };
+        let idle = reading("IDLE", None, 125);
+        assert!(idle.contains("● Idle  2h 05m ago"), "{idle}");
+        assert!(idle.contains("print time"), "{idle}");
+        assert!(idle.contains("38 g PLA"), "{idle}");
+        assert!(idle.contains("buddy-camera-riser-v3.bgcode"), "{idle}");
+        let next = reading("PRINTING", Some(8), 126);
+        assert!(next.contains("lid.bgcode"), "{next}");
+        assert!(!next.contains("38 g PLA"), "{next}");
+    }
+
+    #[test]
+    fn an_idle_printer_without_a_print_shows_its_temperatures() {
+        let mut panel = Panel::new(INTERVAL);
+        let status = json!({"printer": {"state": "IDLE", "temp_nozzle": 21.2, "temp_bed": 21.1}});
+        panel.apply(Update::Reading(Box::new(Reading {
+            status: serde_json::from_value(status).unwrap(),
+            file: None,
+            material: None,
+            at: SystemTime::UNIX_EPOCH,
+        })));
+        for (columns, rows) in [(96, 13), (44, 27), (30, 6), (20, 4)] {
+            let text = drawn(&mut panel, columns, rows, SystemTime::UNIX_EPOCH);
+            assert!(text.contains("● Idle"), "{text}");
+            assert!(text.contains("21"), "{text}");
+        }
+    }
+
+    #[test]
+    fn durations_fit_the_big_digits() {
+        assert_eq!(duration(20), "1m");
+        assert_eq!(duration(2880), "48m");
+        assert_eq!(duration(10_300), "2h51m");
+    }
+    //DUMP
 }

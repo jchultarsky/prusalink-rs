@@ -31,7 +31,9 @@ clap = { version = "4.6", features = ["env", "wrap_help"] }
 dotenvy = "0.15.7"
 etcetera = "0.11"
 indicatif = "0.18"
+jiff = "1"
 keyring = "4.2"
+png = "0.18"
 prusalink.workspace = true
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
@@ -40,6 +42,7 @@ tokio = { version = "1", features = ["fs", "macros", "rt", "signal", "sync", "ti
 toml = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3.20", default-features = false, features = ["env-filter", "fmt", "std"] }
+unicode-width = "0.2"
 
 [dev-dependencies]
 tempfile = "3"
